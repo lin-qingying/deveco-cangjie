@@ -67,6 +67,14 @@
             factoryClass="org.cangnova.cangjie.deveco.ui.CangjieDevEcoToolWindowFactory"
             icon="AllIcons.Toolwindows.ToolWindowPalette"/>
 
+        <!-- 工具链服务（deveco-toolchain.xml，移植 intellij-ide domain/toolchain） -->
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.toolchain.api.CjSdkRegistry"
+            serviceImplementation="org.cangnova.cangjie.toolchain.impl.CjSdkRegistryImpl"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.toolchain.api.CjProjectSdkConfig"
+            serviceImplementation="org.cangnova.cangjie.toolchain.impl.CjProjectSdkConfigImpl"/>
+
         <!-- 配色设置页与配色方案 -->
         <additionalTextAttributes scheme="Default" file="colorScheme/DefaultDevecoCangJie.xml"/>
         <additionalTextAttributes scheme="Darcula" file="colorScheme/DarculaDevecoCangJie.xml"/>

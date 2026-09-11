@@ -1,0 +1,36 @@
+<idea-plugin>
+    <!--
+        测试专用插件 descriptor（仅测试 classpath 使用）：
+        Platform 测试框架自动加载 classpath 上的 META-INF/plugin.xml，
+        从而把工具链扩展点 / SDK 检测器 / SDK 注册中心注册进测试 Application。
+        生产 descriptor 见 product/.../META-INF/plugin.xml（扁平化单文件）。
+    -->
+    <id>org.cangnova.cangjie.deveco.toolchain.test</id>
+    <name>Cangjie DevEco Toolchain Test</name>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensionPoints>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.toolchain.sdkDetector"
+            interface="org.cangnova.cangjie.toolchain.api.CjSdkDetector"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.toolchain.sdkDiscoverer"
+            interface="org.cangnova.cangjie.toolchain.api.CjSdkDiscoverer"
+            dynamic="true"/>
+    </extensionPoints>
+
+    <extensions defaultExtensionNs="org.cangnova.cangjie.toolchain">
+        <sdkDetector implementation="org.cangnova.cangjie.toolchain.impl.CjSdkDetectorImpl"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.toolchain.api.CjSdkRegistry"
+            serviceImplementation="org.cangnova.cangjie.toolchain.impl.CjSdkRegistryImpl"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.toolchain.api.CjProjectSdkConfig"
+            serviceImplementation="org.cangnova.cangjie.toolchain.impl.CjProjectSdkConfigImpl"/>
+    </extensions>
+</idea-plugin>

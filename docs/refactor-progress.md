@@ -112,3 +112,25 @@
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 | `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（联网） | BUILD SUCCESSFUL |
 
+### 2026-09-11 · 阶段 4：移植 SDK 注册中心与项目 SDK 配置服务
+
+**来源**：`../intellij-ide/modules/domain/toolchain/{api,impl}`。
+
+**改动**：
+
+- 新增（移植）：`api/CjSdkRegistry` + `impl/CjSdkRegistryImpl`（应用级服务，`@State` 持久化到
+  `cangjie-sdks.xml`，缓存 + 路径归一化查询 + 刷新）、`api/CjProjectSdkConfig`（含
+  `CANGJIE_PROJECT_SDK_CONFIG_TOPIC` 变更广播）+ `impl/CjProjectSdkConfigImpl`（项目级服务，
+  `cangjie-project-sdk.xml`）。
+- `product/.../plugin.xml` 注册 `applicationService` / `projectService`。
+- 新增工具链测试 descriptor `modules/domain/toolchain/src/test/resources/META-INF/plugin.xml`
+  （注册扩展点与两个服务），新增 `CjSdkRegistryTest`（注册/注销 SDK 路径、项目 SDK 配置读写与解析）。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:domain:toolchain:test` | 14 测试 0 失败（+ CjSdkRegistryTest 2） |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+| `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（联网） | BUILD SUCCESSFUL |
+
