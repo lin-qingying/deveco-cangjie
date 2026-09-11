@@ -1,0 +1,36 @@
+<idea-plugin>
+    <!--
+        DevEco 语义链路：Analysis API（CFIR session）+ 引用 + 诊断高亮接线。
+        include 上游 for-ide 工件的注册描述符（impl-base / stubs / cj-references /
+        low-level-api-cfir / symbol-light-declarations），并注册 CaSessionProvider
+        （CaCfirSessionProvider）、来源修改服务与引用 provider。
+    -->
+    <xi:include href="/META-INF/analysis-api/cangjie-analysis-api-impl-base.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/analysis-api/cangjie-analysis-stubs.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/analysis-api/cangjie-cj-references.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/analysis-api/cangjie-low-level-api-cfir.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/analysis-api/cangjie-symbol-light-declarations.xml" xpointer="xpointer(/idea-plugin/*)"/>
+
+    <extensions defaultExtensionNs="org.cangnova.cangjie">
+        <psiReferenceProvider implementation="org.cangnova.cangjie.analysis.api.cfir.references.CaCfirSimpleNameReference$Provider"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.session.CaSessionProvider"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.cfir.session.CaCfirSessionProvider"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.modification.CaSourceModificationService"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.cfir.modification.CaCfirSourceModificationService"/>
+        <highlightVisitor
+            implementation="org.cangnova.cangjie.deveco.highlighter.visitor.DevecoCangJieDiagnosticHighlightVisitor"/>
+        <highlightRangeExtension
+            implementation="org.cangnova.cangjie.deveco.highlighter.visitor.DevecoCangJieDiagnosticHighlightVisitor"/>
+    </extensions>
+
+    <projectListeners>
+        <listener
+            class="org.cangnova.cangjie.analysis.api.cfir.session.CaCfirSessionProvider$SessionInvalidationListener"
+            topic="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionInvalidationListener"/>
+    </projectListeners>
+</idea-plugin>
