@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cangnova.org/schema/harmony/build-profile-project.json",
+  "title": "HarmonyOS Project Build Profile",
+  "description": "工程根 build-profile.json5：app（签名/产物）与 modules（模块清单）。字段对齐 DevEco 工程配置，允许未知字段。",
+  "type": "object",
+  "properties": {
+    "app": {
+      "type": "object",
+      "description": "工程级 app 配置。",
+      "properties": {
+        "signingConfigs": {
+          "type": "array",
+          "description": "签名配置列表。",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "description": "签名配置名。" },
+              "type": {
+                "type": "string",
+                "enum": ["HarmonyOS", "OpenHarmony"],
+                "description": "签名类型。"
+              },
+              "material": {
+                "type": "object",
+                "description": "签名材料。",
+                "properties": {
+                  "certpath": { "type": "string", "description": "证书路径。" },
+                  "storePassword": { "type": "string", "description": "密钥库口令。" },
+                  "keyAlias": { "type": "string", "description": "密钥别名。" },
+                  "keyPassword": { "type": "string", "description": "密钥口令。" },
+                  "profile": { "type": "string", "description": "Profile 文件路径。" },
+                  "signAlg": { "type": "string", "description": "签名算法。" },
+                  "storeFile": { "type": "string", "description": "密钥库文件路径。" }
+                }
+              }
+            },
+            "required": ["name"]
+          }
+        },
+        "products": {
+          "type": "array",
+          "description": "产物配置列表。",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "description": "产物名。" },
+              "signingConfig": { "type": "string", "description": "引用的签名配置名。" },
+              "compatibleSdkVersion": { "type": "string", "description": "兼容的 SDK 版本。" },
+              "compileSdkVersion": { "type": "string", "description": "编译 SDK 版本。" },
+              "targetSdkVersion": { "type": "string", "description": "目标 SDK 版本。" },
+              "runtimeOS": {
+                "type": "string",
+                "enum": ["HarmonyOS", "OpenHarmony"],
+                "description": "运行时系统。"
+              },
+              "buildOption": { "$ref": "#/$defs/buildOption" }
+            },
+            "required": ["name"]
+          }
+        },
+        "buildModeSet": {
+          "type": "array",
+          "description": "构建模式集合。",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string" },
+              "buildOption": { "$ref": "#/$defs/buildOption" }
+            },
+            "required": ["name"]
+          }
+        }
+      }
+    },
+    "modules": {
+      "type": "array",
+      "description": "工程包含的模块清单。",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "模块名。" },
+          "srcPath": { "type": "string", "description": "模块相对路径。" },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "applyToProducts": {
+                  "type": "array",
+                  "items": { "type": "string" }
+                }
+              },
+              "required": ["name"]
+            }
+          }
+        },
+        "required": ["name", "srcPath"]
+      }
+    }
+  },
+  "$defs": {
+    "buildOption": {
+      "type": "object",
+      "description": "构建选项（工程/模块/模式共用片段）。",
+      "properties": {
+        "debuggable": { "type": "boolean" },
+        "arkOptions": { "type": "object" },
+        "externalNativeOptions": { "type": "object" },
+        "napiLibFilterOption": { "type": "object" },
+        "sourceOption": { "type": "object" },
+        "strictMode": { "type": "object" }
+      }
+    }
+  },
+  "required": ["app"]
+}

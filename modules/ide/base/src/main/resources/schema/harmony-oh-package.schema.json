@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cangnova.org/schema/harmony/oh-package.json",
+  "title": "HarmonyOS Package Descriptor",
+  "description": "oh-package.json5 / oh-package.json：包元信息与依赖声明。字段对齐 DevEco 工程配置，允许未知字段。",
+  "type": "object",
+  "properties": {
+    "name": { "type": "string", "description": "包名。" },
+    "version": { "type": "string", "description": "包版本。" },
+    "description": { "type": "string" },
+    "main": { "type": "string", "description": "入口文件。" },
+    "author": {
+      "description": "作者（字符串或对象）。",
+      "anyOf": [
+        { "type": "string" },
+        { "type": "object" }
+      ]
+    },
+    "license": { "type": "string" },
+    "homepage": { "type": "string" },
+    "repository": { "type": "string" },
+    "scripts": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "dependencies": {
+      "type": "object",
+      "description": "运行时依赖。",
+      "additionalProperties": { "type": "string" }
+    },
+    "devDependencies": {
+      "type": "object",
+      "description": "开发期依赖。",
+      "additionalProperties": { "type": "string" }
+    },
+    "dynamicDependencies": {
+      "type": "object",
+      "description": "动态依赖。",
+      "additionalProperties": { "type": "string" }
+    },
+    "overrides": {
+      "type": "object",
+      "description": "依赖版本覆盖。",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

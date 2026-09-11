@@ -72,6 +72,39 @@ class HarmonyProjectModelParserTest {
     }
 
     @Test
+    fun `parseBuildProfile tolerates trailing commas across newlines`() {
+        // 真实 DevEco 文件常见写法：尾逗号后换行再闭合
+        val json5 = """
+            {
+              "app": { "products": [ { "name": "default" } ] },
+              "modules": [
+                { "name": "entry", "srcPath": "./entry" },
+                { "name": "common", "srcPath": "./common" },
+              ],
+            }
+        """.trimIndent()
+
+        val model = HarmonyProjectModelParser.parseBuildProfile(json5)
+        assertEquals(listOf("entry", "common"), model.modules.map { it.name })
+    }
+
+    @Test
+    fun `parseModuleBuildProfile extracts apiType and targets`() {
+        val json5 = """
+            {
+              // 模块级
+              "apiType": "stageMode",
+              "targets": [ { "name": "default", "runtimeOS": "HarmonyOS" } ],
+              "buildOption": { "debuggable": true },
+            }
+        """.trimIndent()
+
+        val profile = HarmonyProjectModelParser.parseModuleBuildProfile(json5)
+        assertEquals("stageMode", profile.apiType)
+        assertEquals("default", profile.targets.single().name)
+    }
+
+    @Test
     fun `parseOhPackage extracts dependencies`() {
         val json5 = """
             {

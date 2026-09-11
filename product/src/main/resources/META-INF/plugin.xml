@@ -1,9 +1,10 @@
 <idea-plugin>
     <!--
         扁平化单 descriptor：DevEco 6.1（IntelliJ 243）的 plugin descriptor xi:include 在
-        jar 形态下解析失败（Cannot resolve /META-INF/*.xml），故把原 devEco-*.xml 拆分的
-        扩展与上游 for-ide 的 analysis-api 描述符内容全部静态合并进本文件。
-        deveco-*.xml 仍保留在模块中作为扩展点维护参考，plugin.xml 不再 include 它们。
+        jar 形态下解析失败（Cannot resolve /META-INF/*.xml），因此把原先按责任域拆分的
+        devEco-*.xml（语言壳 / 编辑器 / 分析平台 / 文件类型 / 工程结构 / 宿主同步 / 工程）
+        统一静态合并进本文件，模块内不再保留独立 XML。后续新增扩展请直接追加到此处，
+        维持"单一 descriptor"约定。
     -->
     <id>org.cangnova.cangjie.deveco</id>
     <name>Cangjie DevEco</name>
@@ -243,6 +244,12 @@
     <!-- ===== org.cangnova.cangjie 扩展 ===== -->
     <extensions defaultExtensionNs="org.cangnova.cangjie">
         <psiReferenceProvider implementation="org.cangnova.cangjie.analysis.api.cfir.references.CaCfirSimpleNameReference$Provider"/>
+    </extensions>
+
+    <!-- ===== 鸿蒙工程 JSON5 配置的 schema 校验（deveco-project.xml，自实现 Provider） ===== -->
+    <extensions defaultExtensionNs="JavaScript">
+        <JsonSchema.ProviderFactory
+            implementation="org.cangnova.cangjie.deveco.schema.DevEcoHarmonyJsonSchemaProviderFactory"/>
     </extensions>
 
     <!-- ===== 宿主鸿蒙工程同步扩展点（deveco-host-sync.xml，仅真实 DevEco 提供对应 EP） ===== -->

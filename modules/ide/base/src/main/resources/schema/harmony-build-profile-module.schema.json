@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cangnova.org/schema/harmony/build-profile-module.json",
+  "title": "HarmonyOS Module Build Profile",
+  "description": "模块目录下的 build-profile.json5：apiType / buildOption / targets / entryModules。字段对齐 DevEco 工程配置，允许未知字段。",
+  "type": "object",
+  "properties": {
+    "apiType": {
+      "type": "string",
+      "description": "模块 API 类型（stageMode / faMode）。",
+      "enum": ["stageMode", "faMode"]
+    },
+    "buildOption": { "$ref": "#/$defs/buildOption" },
+    "buildOptionSet": {
+      "type": "array",
+      "description": "按构建模式区分的构建选项。",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "buildOption": { "$ref": "#/$defs/buildOption" }
+        },
+        "required": ["name"]
+      }
+    },
+    "targets": {
+      "type": "array",
+      "description": "模块产物目标。",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "runtimeOS": {
+            "type": "string",
+            "enum": ["HarmonyOS", "OpenHarmony"]
+          },
+          "applyToProducts": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        },
+        "required": ["name"]
+      }
+    },
+    "entryModules": {
+      "type": "array",
+      "description": "HAP 聚合的入口模块。",
+      "items": { "type": "string" }
+    }
+  },
+  "$defs": {
+    "buildOption": {
+      "type": "object",
+      "description": "构建选项。",
+      "properties": {
+        "debuggable": { "type": "boolean" },
+        "arkOptions": { "type": "object" },
+        "externalNativeOptions": { "type": "object" },
+        "napiLibFilterOption": { "type": "object" },
+        "sourceOption": { "type": "object" },
+        "strictMode": { "type": "object" }
+      }
+    }
+  }
+}

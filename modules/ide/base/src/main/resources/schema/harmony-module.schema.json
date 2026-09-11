@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://cangnova.org/schema/harmony/module.json",
+  "title": "HarmonyOS Module Descriptor",
+  "description": "模块 module.json5：module（名称/类型/设备类型/组件入口）。字段对齐 DevEco 工程配置，允许未知字段。",
+  "type": "object",
+  "properties": {
+    "module": {
+      "type": "object",
+      "description": "模块描述。",
+      "properties": {
+        "name": { "type": "string", "description": "模块名。" },
+        "type": {
+          "type": "string",
+          "description": "模块类型。",
+          "enum": ["entry", "feature", "shared", "har"]
+        },
+        "description": { "type": "string" },
+        "mainElement": { "type": "string", "description": "入口 Ability/Extension 名。" },
+        "deviceTypes": {
+          "type": "array",
+          "description": "支持的设备类型。",
+          "items": {
+            "type": "string",
+            "enum": ["phone", "tablet", "tv", "wearable", "car", "2in1", "default"]
+          }
+        },
+        "deliveryWithInstall": { "type": "boolean" },
+        "installationFree": { "type": "boolean" },
+        "pages": { "type": "string", "description": "页面配置资源引用。" },
+        "abilities": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "extensionAbilities": {
+          "type": "array",
+          "items": { "type": "object" }
+        },
+        "requestPermissions": {
+          "type": "array",
+          "items": { "type": "object" }
+        }
+      },
+      "required": ["name", "type"]
+    }
+  },
+  "required": ["module"]
+}

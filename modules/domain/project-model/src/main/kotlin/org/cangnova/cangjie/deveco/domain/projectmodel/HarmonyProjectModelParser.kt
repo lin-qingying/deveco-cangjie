@@ -1,5 +1,6 @@
 package org.cangnova.cangjie.deveco.domain.projectmodel
 
+import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
@@ -10,9 +11,14 @@ import com.fasterxml.jackson.module.kotlin.readValue
  * DevEco 的 build-profile.json5 / module.json5 / oh-package.json5 使用 JSON5 方言
  * （行/块注释、尾逗号、单引号字符串）。Jackson 只解析标准 JSON，这里先做
  * 有状态的 JSON5 → JSON 规整（跟踪字符串状态，避免误删字符串内的 `//` 与尾逗号）。
+ *
+ * 真实工程文件字段远多于本模块建模的最小子集，故显式关闭
+ * `FAIL_ON_UNKNOWN_PROPERTIES`，保证多出的字段不影响已知字段解析。
  */
 object HarmonyProjectModelParser {
-    private val mapper: ObjectMapper = jacksonObjectMapper()
+    private val mapper: ObjectMapper = jacksonObjectMapper().apply {
+        configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
+    }
 
     /** 解析 build-profile.json5。 */
     fun parseBuildProfile(content: String): HarmonyProjectModel {
@@ -23,6 +29,11 @@ object HarmonyProjectModelParser {
         }.getOrDefault(emptyList())
         return HarmonyProjectModel(app = app, modules = modules)
     }
+
+    /** 解析模块级 build-profile.json5（apiType / targets / entryModules）。 */
+    fun parseModuleBuildProfile(content: String): HarmonyModuleBuildProfile =
+        runCatching { mapper.readValue<HarmonyModuleBuildProfile>(normalizeJson5(content)) }
+            .getOrDefault(HarmonyModuleBuildProfile())
 
     /** 解析 module.json5。 */
     fun parseModuleJson(content: String): HarmonyModuleJson =
@@ -84,8 +95,14 @@ object HarmonyProjectModelParser {
                     i++
                 }
 
-                c == ',' && (next == '}' || next == ']') -> {
-                    // 尾逗号：直接跳过
+                c == ',' -> {
+                    // 尾逗号：逗号后（允许跨空白/换行）紧跟 `}` 或 `]` 时跳过逗号本身，保留空白。
+                    var lookahead = i + 1
+                    while (lookahead < input.length && input[lookahead].isWhitespace()) lookahead++
+                    val nextSignificant = input.getOrNull(lookahead)
+                    if (nextSignificant != '}' && nextSignificant != ']') {
+                        sb.append(c)
+                    }
                 }
 
                 else -> sb.append(c)

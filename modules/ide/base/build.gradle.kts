@@ -67,6 +67,9 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(cangjieForIdeJars)
 
+    // schema 资源为 JSON 文档，单测用 Jackson 校验其结构（仅测试期依赖）。
+    testImplementation(libs.bundles.jackson)
+
     intellijPlatform {
         if (devEcoHome.isPresent) {
             local(file(devEcoHome.get()))
@@ -74,5 +77,8 @@ dependencies {
             intellijIdea(syncPlatformVersion.get())
         }
         testFramework(TestFrameworkType.Platform)
+        // 宿主 JSON 插件提供 JavaScript.JsonSchema.ProviderFactory 扩展点与 JsonSchema* API
+        // （com.jetbrains.jsonSchema.*，位于 plugins/json）。宿主提供，不随本插件打包。
+        bundledPlugin("com.intellij.modules.json")
     }
 }

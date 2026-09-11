@@ -18,6 +18,7 @@
 | [build-and-engineering.md](build-and-engineering.md) | 构建工程化：Gradle 布局、version catalog、依赖规则、测试、发布、CI |
 | [xml-wiring-layout.md](xml-wiring-layout.md) | plugin.xml 聚合与各责任域 XML 接线布局 |
 | [migration-plan.md](migration-plan.md) | 分阶段迁移计划、验证标准与回退策略 |
+| [refactor-progress.md](refactor-progress.md) | 各阶段落地进度与迭代记录（以代码事实为准） |
 
 ## 阅读顺序
 

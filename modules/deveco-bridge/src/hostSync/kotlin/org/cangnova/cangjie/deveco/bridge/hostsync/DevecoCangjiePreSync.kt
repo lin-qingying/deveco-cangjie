@@ -4,25 +4,27 @@ import com.huawei.deveco.projectmodel.ohos.model.ProjectModel
 import com.huawei.deveco.projectmodel.ohos.sync.SyncRequest
 import com.huawei.deveco.projectmodel.ohos.sync.syncinterface.PreSync
 import com.intellij.openapi.diagnostic.Logger
-import org.cangnova.cangjie.deveco.domain.projectmodel.HarmonyProjectModelParser
+import org.cangnova.cangjie.deveco.bridge.DevEcoProjectModelCache
+import org.cangnova.cangjie.deveco.domain.projectmodel.HarmonyProjectScanner
 
 /**
  * 鸿蒙工程同步前置阶段（preSync）。
  *
- * 解析 build-profile.json5/module.json5/oh-package.json5，为后续 syncModule 阶段
- * 提供工程模型缓存。骨架阶段先做日志与关键文件探测，实际模块图映射在工程模型
- * 解析完成后接入 IDE 模块（CaSourceModule 已在 ide:base 就绪）。
+ * 扫描工程根（build-profile.json5 → 模块清单 → 各模块 module.json5 / oh-package.json5），
+ * 得到整工程快照并写入 [DevEcoProjectModelCache]，供 syncModule / postSync 阶段以及
+ * IDE 侧建立模块依赖（→ CaSourceModule / Analysis session）使用。
  */
 class DevecoCangjiePreSync : PreSync {
     override fun checkStatus(projectModel: ProjectModel, syncRequest: SyncRequest) {
         val projectPath = projectModel.projectPath
-        LOG.info("DevecoCangjie preSync: request=$syncRequest project=${projectPath}")
+        val snapshot = HarmonyProjectScanner.scan(java.io.File(projectPath))
+        DevEcoProjectModelCache.put(projectPath, snapshot)
 
-        val buildProfile = java.io.File(projectPath, "build-profile.json5")
-        if (buildProfile.isFile) {
-            val model = HarmonyProjectModelParser.parseBuildProfile(buildProfile.readText())
-            LOG.info("DevecoCangjie preSync: app products=${model.app.products.size} modules=${model.modules.size}")
-        }
+        LOG.info(
+            "DevecoCangjie preSync: request=$syncRequest project=$projectPath " +
+                "modules=${snapshot.modules.size} localDependencyEdges=${snapshot.localDependencyEdges.size}",
+        )
+        snapshot.issues.forEach { issue -> LOG.warn("DevecoCangjie preSync issue: $issue") }
     }
 
     private companion object {
