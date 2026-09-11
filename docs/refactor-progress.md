@@ -10,7 +10,7 @@
 | 1 去官方化脚手架 | 完成 | 移除 7 个官方 jar 依赖；插件 ID 改为 `org.cangnova.cangjie.deveco`；废弃官方运行时 `xi:include` 全量重注册；三道产物校验任务 | — |
 | 2 语言壳与语义链路 | 完成 | 文件类型 / parser / 语法高亮 / 配色页 / 注释器 / 折叠 / 括号匹配；Analysis API provider 工厂、CFIR session、诊断高亮；格式化与代码风格设置页；导航策略；find usages / references；语言壳与折叠冒烟测试 | 类型层级、调用层级等按需补 |
 | 3 鸿蒙工程模型与同步 | 进行中 | `domain:project-model`（build-profile / module / oh-package 解析，JSON5 归一 + 单测）；**整工程扫描 + 模块本地依赖图**；宿主同步 EP 接线（projectInit / preSync / syncModule / postSync，preSync 已落地扫描与缓存）；工程结构 provider 骨架；鸿蒙 JSON5 配置 JSON Schema 校验（自实现 Provider） | 同步流程到真实 DevEco 宿主的端到端验证；模块依赖 → Analysis session 映射深化 |
-| 4 构建与运行 | 进行中 | `domain:toolchain`（DevEco 安装布局探测、工程工具链配置、hvigor 环境注入、仓颉 SDK 定位，含单测）；宿主 `com.huawei.deveco.hvigor` 的 `extendEnvProvider` / `filterFactory` 自实现（deveco-bridge，含构建控制台诊断跳转过滤） | `ide:run`（Run Configuration / HAP 构建 / 构建事件）；`com.huawei.deveco.build` compileBuildListener |
+| 4 构建与运行 | 进行中 | `domain:toolchain`：**移植 intellij-ide 的仓颉 SDK 模型**（`CjSdk`/`CjSdkDetector`/`CjSdkDiscoverer`/`CangJieEnv`/`SdkVersionParser`）+ DevEco 侧安装布局与 hvigor 环境注入（含单测）；宿主 `com.huawei.deveco.hvigor` 的 `extendEnvProvider` / `filterFactory` 自实现 | SDK Registry / 项目 SDK 配置；`ide:run`（Run Configuration / HAP 构建 / 构建事件）；`com.huawei.deveco.build` compileBuildListener |
 | 5 调试 | 未开始 | — | OpenHarmony debugger 接入 |
 | 6 高级能力与差异化 | 未开始 | — | dts2cj、模板、profiler 等 |
 | 7 清理与发布 | 未开始 | — | 文档、CI、发布 |
@@ -80,3 +80,35 @@
 | `:modules:ide:base:test` | 11 测试 0 失败 |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 | `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（联网） | BUILD SUCCESSFUL（hostSync 对真实 DevEco 6.1） |
+
+### 2026-09-11 · 阶段 4：移植 intellij-ide 的仓颉 SDK 模型
+
+**目标**：按"不盲创、先移植"的约定，把 `intellij-ide/modules/domain/toolchain` 的仓颉 SDK 模型移植进本仓库，替换先前自创的 `CangjieSdkLocator`。
+
+**来源**：`../intellij-ide/modules/domain/toolchain/src/main/kotlin/org/cangnova/cangjie/toolchain/**`（Apache-2.0，保留原始许可头）。
+
+**改动**：
+
+- 新增（移植）：
+  - `CangJieSdkVersion`、`utils/SdkVersionParser`（解析 `cjc --version` 输出、生成 SDK id/name）
+  - `env/CangJieEnv`（按 OS 拼 `CANGJIE_HOME` / `PATH` / `LD_LIBRARY_PATH` / `DYLD_LIBRARY_PATH`）+ `getArchName()`
+  - `api/CjSdk`（`binPath` / `stdlibPath` / `getExecutable` / `macroLibExtension` / `getEnvironment`）
+  - `api/CjSdkDetector` + `impl/CjSdkDetectorImpl`（`requiredExecutables = [cjc]`、版本探测）
+  - `api/CjSdkDiscoverer` + `impl/CjSdkDiscovererImpl`（环境变量 / 常见安装位置 / 用户主目录）
+- 删除自创的 `CangjieSdkLocator` 及其测试；`DevEcoCangjieBuildEnvProvider` 改为经
+  `CjSdkDetector` / `CjSdkDiscoverer` 解析仓颉 SDK。
+- `modules/domain/toolchain/build.gradle.kts` 改为平台感知模块（与 intellij-ide 一致：domain 模块依赖平台）。
+- `product/.../plugin.xml` 新增两个扩展点（`org.cangnova.cangjie.toolchain.sdkDetector` /
+  `sdkDiscoverer`）与默认实现注册。
+
+**待办（下一功能）**：`api/CjSdkRegistry` + `impl/CjSdkRegistryImpl`（持久化 `cangjie-sdks.xml`）、
+`api/CjProjectSdkConfig` + `impl/CjProjectSdkConfigImpl`（项目 SDK 配置 + 变更 topic）。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:domain:toolchain:test` | 12 测试 0 失败（DevEcoToolchainTest 7 + CangJieSdkModelTest 5） |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+| `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（联网） | BUILD SUCCESSFUL |
+

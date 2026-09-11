@@ -50,6 +50,14 @@
             interface="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionConfigurator"
             area="IDEA_PROJECT"
             dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.toolchain.sdkDetector"
+            interface="org.cangnova.cangjie.toolchain.api.CjSdkDetector"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.toolchain.sdkDiscoverer"
+            interface="org.cangnova.cangjie.toolchain.api.CjSdkDiscoverer"
+            dynamic="true"/>
     </extensionPoints>
 
     <!-- ===== com.intellij 扩展（语言壳 + 分析平台 + CFIR session + 工程结构 + 宿主同步） ===== -->
@@ -244,6 +252,12 @@
     <!-- ===== org.cangnova.cangjie 扩展 ===== -->
     <extensions defaultExtensionNs="org.cangnova.cangjie">
         <psiReferenceProvider implementation="org.cangnova.cangjie.analysis.api.cfir.references.CaCfirSimpleNameReference$Provider"/>
+    </extensions>
+
+    <!-- ===== 工具链：仓颉 SDK 检测器 / 发现器（deveco-toolchain.xml，移植 intellij-ide domain/toolchain） ===== -->
+    <extensions defaultExtensionNs="org.cangnova.cangjie.toolchain">
+        <sdkDetector implementation="org.cangnova.cangjie.toolchain.impl.CjSdkDetectorImpl"/>
+        <sdkDiscoverer implementation="org.cangnova.cangjie.toolchain.impl.CjSdkDiscovererImpl"/>
     </extensions>
 
     <!-- ===== 鸿蒙工程 JSON5 配置的 schema 校验（deveco-project.xml，自实现 Provider） ===== -->

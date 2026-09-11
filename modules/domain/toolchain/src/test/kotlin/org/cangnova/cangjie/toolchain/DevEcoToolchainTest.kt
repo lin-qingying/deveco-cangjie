@@ -153,47 +153,6 @@ class DevEcoToolchainTest {
         assertTrue(env.variables.isEmpty(), "无可用输入时不产生任何变量：${env.variables}")
     }
 
-    // ---------- CangjieSdkLocator ----------
-
-    @Test
-    fun `locate prefers explicit env override`() {
-        withTempDir { dir ->
-            val explicit = File(dir, "explicit-cangjie").apply { mkdirs() }
-
-            val located = CangjieSdkLocator.locate(
-                mapOf(
-                    CangjieSdkLocator.DEVECO_CANGJIE_SDK_PATH to explicit.path,
-                    CangjieSdkLocator.CANGJIE_HOME to File(dir, "cangjie-home").apply { mkdirs() }.path,
-                ),
-            )
-
-            assertEquals(explicit.path, located?.path)
-        }
-    }
-
-    @Test
-    fun `locate falls back to CANGJIE_HOME then install layout`() {
-        withTempDir { dir ->
-            val cangjieHome = File(dir, "cangjie-home").apply { mkdirs() }
-            assertEquals(cangjieHome.path, CangjieSdkLocator.locate(mapOf(CangjieSdkLocator.CANGJIE_HOME to cangjieHome.path))?.path)
-
-            // 两个环境变量都缺失时回退到安装目录候选
-            val home = File(dir, "deveco").apply { mkdirs() }
-            mkdirs(home, "sdk/default/cangjie")
-            val layout = DevEcoInstallLayout.probe(home)
-            assertEquals(
-                File(home, "sdk/default/cangjie").path,
-                CangjieSdkLocator.locate(emptyMap(), layout)?.path,
-            )
-        }
-    }
-
-    @Test
-    fun `locate returns null when nothing exists`() {
-        assertNull(CangjieSdkLocator.locate(emptyMap(), null))
-        assertNull(CangjieSdkLocator.locate(mapOf(CangjieSdkLocator.CANGJIE_HOME to "/no/such/cangjie/dir")))
-    }
-
     // ---------- helpers ----------
 
     private fun withTempDir(block: (File) -> Unit) {

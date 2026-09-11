@@ -1,13 +1,19 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.intellij.platform.module")
 }
 
-// 工具链：DevEco 安装布局探测、工程工具链配置、hvigor 构建环境注入。
-// 纯 Kotlin（仅 stdlib + 文件系统），不依赖 IntelliJ 宿主，可独立编译与单测。
-// 宿主扩展点（com.huawei.deveco.hvigor filterFactory/extendEnvProvider）的实现在 deveco-bridge，
-// 本模块只提供与宿主无关的定位/环境计算逻辑。
+// 工具链：
+// - 移植 intellij-ide modules/domain/toolchain 的仓颉 SDK 模型（CjSdk / CjSdkDetector / CjSdkDiscoverer 等）；
+// - 本项目新增 DevEco 侧工具链支撑（安装布局探测、hvigor 构建环境）。
+// 与 intellij-ide 一致：domain 模块是平台感知的（需要 SystemInfo / SemVer / ExtensionPointName）。
+val devEcoHome = providers.environmentVariable("DEVECO_HOME")
+    .orElse(providers.gradleProperty("devEcoHome"))
+val syncPlatformVersion = providers.gradleProperty("devecoSyncPlatformVersion")
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {
@@ -20,4 +26,13 @@ dependencies {
     implementation(kotlin("stdlib"))
 
     testImplementation(kotlin("test"))
+
+    intellijPlatform {
+        if (devEcoHome.isPresent) {
+            local(file(devEcoHome.get()))
+        } else {
+            intellijIdea(syncPlatformVersion.get())
+        }
+        testFramework(TestFrameworkType.Platform)
+    }
 }
