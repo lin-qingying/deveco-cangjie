@@ -5,7 +5,6 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.wm.ToolWindow
 import com.intellij.openapi.wm.ToolWindowFactory
 import org.cangnova.cangjie.deveco.runtime.DevEcoRuntimeCapabilityStatus
-import org.cangnova.cangjie.deveco.runtime.DevEcoRuntimeResourceStatus
 import org.cangnova.cangjie.deveco.runtime.DevEcoRuntimeSnapshot
 import org.cangnova.cangjie.deveco.runtime.DevEcoRuntimeStatus
 import com.intellij.ui.components.JBScrollPane
@@ -97,8 +96,6 @@ private class CangjieDevEcoStatusPanel(
                 "toolwindow.cangjieDevEco.runtime.summary",
                 snapshot.capabilities.count(DevEcoRuntimeCapabilityStatus::available),
                 snapshot.capabilities.size,
-                snapshot.resources.count(DevEcoRuntimeResourceStatus::present),
-                snapshot.resources.size,
             )
         )
         addLine(
@@ -106,14 +103,6 @@ private class CangjieDevEcoStatusPanel(
                 "toolwindow.cangjieDevEco.runtime.ready",
                 statusText(snapshot.runtimeReady),
             )
-        )
-        addLine(DevEcoMessageBundle.message("toolwindow.cangjieDevEco.plugin.id", snapshot.officialPluginId))
-        addLine(
-            if (snapshot.officialPluginPath != null) {
-                DevEcoMessageBundle.message("toolwindow.cangjieDevEco.plugin.path", snapshot.officialPluginPath)
-            } else {
-                DevEcoMessageBundle.message("toolwindow.cangjieDevEco.plugin.missing", snapshot.officialPluginId)
-            }
         )
         addLine(
             DevEcoMessageBundle.message(
@@ -133,9 +122,6 @@ private class CangjieDevEcoStatusPanel(
 
         addSection(DevEcoMessageBundle.message("toolwindow.cangjieDevEco.capabilities.title"))
         snapshot.capabilities.forEach(::addCapability)
-
-        addSection(DevEcoMessageBundle.message("toolwindow.cangjieDevEco.resources.title"))
-        snapshot.resources.forEach(::addResource)
 
         addSection(DevEcoMessageBundle.message("toolwindow.cangjieDevEco.markers.title"))
         snapshot.projectMarkers.forEach { marker ->
@@ -175,19 +161,6 @@ private class CangjieDevEcoStatusPanel(
         status.missingClasses.forEach { missingClass ->
             addLine(
                 DevEcoMessageBundle.message("toolwindow.cangjieDevEco.capability.missingClass", missingClass),
-                indent = true,
-            )
-        }
-    }
-
-    /**
-     * 添加单项运行时资源状态。
-     */
-    private fun addResource(status: DevEcoRuntimeResourceStatus) {
-        addLine("${statusText(status.present)} ${status.resource.name}")
-        if (!status.present) {
-            addLine(
-                DevEcoMessageBundle.message("toolwindow.cangjieDevEco.resource.missing", status.resource.relativePath),
                 indent = true,
             )
         }
