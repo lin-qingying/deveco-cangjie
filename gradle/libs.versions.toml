@@ -1,6 +1,6 @@
 [versions]
 intellijPlatform = "2.10.5"
-kotlin = "2.2.20"
+kotlin = "2.2.0"
 jackson = "2.15.2"
 lsp4j = "0.21.0"
 protobuf = "3.24.4"
@@ -8,6 +8,7 @@ vavr = "0.10.4"
 jansi = "2.4.1"
 toml4j = "0.7.3"
 okio = "3.9.0"
+cangjie = "1.1.1"
 
 [libraries]
 jackson-dataformat-toml = { module = "com.fasterxml.jackson.dataformat:jackson-dataformat-toml", version.ref = "jackson" }
@@ -19,6 +20,19 @@ vavr = { module = "io.vavr:vavr", version.ref = "vavr" }
 jansi = { module = "org.fusesource.jansi:jansi", version.ref = "jansi" }
 toml4j = { module = "io.hotmoka:toml4j", version.ref = "toml4j" }
 okio = { module = "com.squareup.okio:okio", version.ref = "okio" }
+
+# CangJie 上游 for-ide 系列依赖（源码级接入 via includeBuild substitution）
+cangjieCommonForIde = { module = "org.cangnova.cangjie:cangjie-frontend-common-for-ide", version.ref = "cangjie" }
+cangjiePsiForIde = { module = "org.cangnova.cangjie:cangjie-frontend-psi-for-ide", version.ref = "cangjie" }
+cangjieCodeInsightForIde = { module = "org.cangnova.cangjie:cangjie-frontend-code-insight-for-ide", version.ref = "cangjie" }
+cangjieCodeInsightFormattingForIde = { module = "org.cangnova.cangjie:cangjie-frontend-code-insight-formatting-for-ide", version.ref = "cangjie" }
+cangjieCodeInsightFoldingForIde = { module = "org.cangnova.cangjie:cangjie-frontend-code-insight-folding-for-ide", version.ref = "cangjie" }
+cangjieCodeInsightHighlightingForIde = { module = "org.cangnova.cangjie:cangjie-frontend-code-insight-highlighting-for-ide", version.ref = "cangjie" }
+cangjieCodeInsightRefactoringForIde = { module = "org.cangnova.cangjie:cangjie-frontend-code-insight-refactoring-for-ide", version.ref = "cangjie" }
+cangjieCfirForIde = { module = "org.cangnova.cangjie:cangjie-frontend-cfir-for-ide", version.ref = "cangjie" }
+cangjieAnalysisApiForIde = { module = "org.cangnova.cangjie:cangjie-frontend-analysis-api-for-ide", version.ref = "cangjie" }
+cangjieAnalysisApiCfirForIde = { module = "org.cangnova.cangjie:cangjie-frontend-analysis-api-cfir-for-ide", version.ref = "cangjie" }
+cangjieAnalysisApiStandaloneForIde = { module = "org.cangnova.cangjie:cangjie-frontend-analysis-api-standalone-for-ide", version.ref = "cangjie" }
 
 [plugins]
 intellijPlatform = { id = "org.jetbrains.intellij.platform", version.ref = "intellijPlatform" }

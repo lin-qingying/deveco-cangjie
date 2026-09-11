@@ -1,0 +1,57 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.intellij.platform.module")
+}
+
+val devEcoHome = providers.environmentVariable("DEVECO_HOME")
+    .orElse(providers.gradleProperty("devEcoHome"))
+val syncPlatformVersion = providers.gradleProperty("devecoSyncPlatformVersion")
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+        freeCompilerArgs.add("-Xjvm-default=all")
+        // 上游 for-ide jar 由 pre-release Kotlin 产出；本插件模块消费其符号时放行该检查。
+        // 对齐做法见主仓库 includeBuild 源码接入（等同版本，无需此参数）；此处文件方式接入需显式放行。
+        freeCompilerArgs.add("-Xskip-prerelease-check")
+    }
+}
+
+val cangjieIdeVersion = providers.gradleProperty("cangjieIdeVersion")
+val cangjieRootDir = rootProject.layout.projectDirectory.asFile.parentFile
+
+// 上游 for-ide 工件：主仓库源码模块路径 → 其构建产物 jar（<模块>/build/libs/<名>-<version>.jar）。
+// 语言壳编译期复用其 Language/PSI/lexer/highlighter 基类，与 product 的 runtimeOnly 口径一致。
+fun cangjieJar(projectPath: String): File {
+    val segments = projectPath.removePrefix(":").split(":")
+    val baseName = segments.last()
+    return File(
+        cangjieRootDir,
+        segments.joinToString(File.separator) + File.separator + "build" + File.separator +
+            "libs" + File.separator + "$baseName-${cangjieIdeVersion.get()}.jar",
+    )
+}
+
+val cangjieForIdeJars = files(
+    listOf(":common", ":psi", ":code-insight:api", ":code-insight:highlighting", ":code-insight:formatting", ":code-insight:folding")
+        .map(::cangjieJar)
+)
+
+dependencies {
+    implementation(kotlin("stdlib"))
+    implementation(project(":modules:deveco-bridge"))
+    implementation(project(":modules:core"))
+
+    compileOnly(cangjieForIdeJars)
+
+    intellijPlatform {
+        if (devEcoHome.isPresent) {
+            local(file(devEcoHome.get()))
+        } else {
+            intellijIdea(syncPlatformVersion.get())
+        }
+    }
+}

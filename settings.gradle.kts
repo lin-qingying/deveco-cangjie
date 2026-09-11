@@ -6,7 +6,8 @@ pluginManagement {
         mavenCentral()
     }
     plugins {
-        id("org.jetbrains.kotlin.jvm") version "2.2.20"
+        // Kotlin 版本对齐主仓库（gradle/libs.versions.toml 的 kotlin = 2.2.0），避免 pre-release 元数据检查失败。
+        id("org.jetbrains.kotlin.jvm") version "2.2.0"
         id("org.jetbrains.intellij.platform") version "2.10.5"
         id("org.jetbrains.intellij.platform.module") version "2.10.5"
     }
@@ -74,4 +75,5 @@ dependencyResolutionManagement {
 include(":product")
 include(":modules:core")
 include(":modules:deveco-bridge")
+include(":modules:ide:base")
 include(":modules:test-support")

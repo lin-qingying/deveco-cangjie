@@ -112,6 +112,7 @@ val checkPluginRuntimeClasspath by tasks.registering {
 dependencies {
     implementation(project(":modules:core"))
     implementation(project(":modules:deveco-bridge"))
+    implementation(project(":modules:ide:base"))
 
     runtimeOnly(cangjieFrontendRuntimeJars)
     runtimeOnly(libs.bundles.jackson)

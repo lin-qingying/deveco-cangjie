@@ -1,7 +1,8 @@
 <idea-plugin>
     <!--
-        deveco 插件自注册扩展聚合骨架。
-        随重构阶段逐项重建语言壳 / 语义链路 / 鸿蒙工程模型 / 运行构建 / 调试器等扩展注册。
-        阶段 1 为纯骨架，尚无子域内容。
+        deveco 插件自注册扩展聚合。
+        随重构阶段逐项聚合：语言壳 / 语义链路 / 鸿蒙工程模型 / 运行构建 / 调试器等。
+        阶段 2：聚合语言壳（deveco-language-shell）。
     -->
+    <xi:include href="/META-INF/deveco-language-shell.xml" xpointer="xpointer(/idea-plugin/*)"/>
 </idea-plugin>
