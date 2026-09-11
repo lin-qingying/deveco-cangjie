@@ -1,0 +1,36 @@
+<idea-plugin>
+    <!--
+        测试专用插件 descriptor（仅测试 classpath 使用）：
+        Platform 测试框架会自动加载 classpath 上的 META-INF/plugin.xml，
+        从而把 CangJie 语言/文件类型/高亮注册进测试 Application，
+        fixture 里才能识别 .cj 与跑通高亮/诊断链路。
+        生产 descriptor 见 product/.../META-INF/plugin.xml（扁平化单文件）。
+    -->
+    <id>org.cangnova.cangjie.deveco.test</id>
+    <name>Cangjie DevEco Test</name>
+
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <lang.parserDefinition
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.parsing.CangJieParserDefinition"/>
+        <projectService
+            serviceInterface="com.intellij.psi.impl.file.PsiDirectoryFactory"
+            serviceImplementation="org.cangnova.cangjie.psi.impl.CangJieDirectoryFactory"
+            overrides="true"/>
+        <lang.commenter
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.deveco.ide.commenter.DevEcoCangJieCommenter"/>
+        <lang.syntaxHighlighterFactory
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.deveco.highlighter.DevEcoCangJieSyntaxHighlighterFactory"/>
+        <fileType
+            name="CangJie"
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.lang.CangJieFileType"
+            extensions="cj"
+            fieldName="INSTANCE"/>
+    </extensions>
+</idea-plugin>
