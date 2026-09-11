@@ -26,8 +26,15 @@ fun cangjieJar(projectPath: String): File {
     )
 }
 
-// AbstractCangJieBundle 等消息基类位于上游 psi jar。
-val cangjieForIdeJars = files(cangjieJar(":psi"))
+// 上游 for-ide 工件：消息基类（psi）、Name（psi）、analysis 平台接口（projectStructure 等）。
+val cangjieForIdeJars = files(
+    listOf(
+        ":psi",
+        ":common",
+        ":analysis:analysis-api",
+        ":analysis:analysis-api-platform-interface",
+    ).map(::cangjieJar),
+)
 
 kotlin {
     jvmToolchain(21)

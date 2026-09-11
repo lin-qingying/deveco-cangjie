@@ -180,6 +180,12 @@
 `concurrent`、`pluginVersionUtil`、`psiUtil`、`utils`、`jsonSchema/SimpleJsonSchemaFileProvider`
 （引入 `bundledPlugin("com.intellij.modules.json")`）。
 
+**第三批（同批次提交）**：`task/`、`process/`、`project/`、`projectStructure/`、`config/`、`configurable/`、
+`facet/`、`ide/base/facet/` 全部纳入；补齐上游 `psi` / `common` / `analysis:analysis-api` /
+`analysis:analysis-api-platform-interface` 编译依赖；补 `CangJieIdeBundle` / `CangJieStyleBundle` /
+`CangJieUiBundle` 消息资源与 JPS ServiceLoader 文件。
+未纳入：`namedpipe/*`（依赖 okio + kotlin-logging + jna，待 debugger 阶段再引入依赖后移植）。
+
 **验证记录**
 
 | 命令 | 结果 |
