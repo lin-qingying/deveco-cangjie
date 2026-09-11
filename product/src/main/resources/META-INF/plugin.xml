@@ -1,4 +1,10 @@
-<idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
+<idea-plugin>
+    <!--
+        扁平化单 descriptor：DevEco 6.1（IntelliJ 243）的 plugin descriptor xi:include 在
+        jar 形态下解析失败（Cannot resolve /META-INF/*.xml），故把原 devEco-*.xml 拆分的
+        扩展与上游 for-ide 的 analysis-api 描述符内容全部静态合并进本文件。
+        deveco-*.xml 仍保留在模块中作为扩展点维护参考，plugin.xml 不再 include 它们。
+    -->
     <id>org.cangnova.cangjie.deveco</id>
     <name>Cangjie DevEco</name>
     <vendor url="https://github.com/lin-qingying">Lin_Qing_Ying</vendor>
@@ -21,13 +27,235 @@
     <depends>com.huawei.deveco.hvigor</depends>
     <resource-bundle>messages.DevEcoMessageBundle</resource-bundle>
 
-    <xi:include href="/META-INF/deveco-all.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <!-- ===== 扩展点（合并自 impl-base / platform-interface / low-level-api-cfir） ===== -->
+    <extensionPoints>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.psiReferenceProvider"
+            interface="org.cangnova.cangjie.references.CangJiePsiReferenceProviderContributor"
+            area="IDEA_PROJECT"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.cangjieGlobalSearchScopeMergeStrategy"
+            interface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CangJieGlobalSearchScopeMergeStrategy"
+            area="IDEA_PROJECT"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.cangjieContentScopeRefiner"
+            interface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CaContentScopeRefiner"
+            area="IDEA_PROJECT"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.llCfirSessionConfigurator"
+            interface="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionConfigurator"
+            area="IDEA_PROJECT"
+            dynamic="true"/>
+    </extensionPoints>
 
+    <!-- ===== com.intellij 扩展（语言壳 + 分析平台 + CFIR session + 工程结构 + 宿主同步） ===== -->
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow
             id="CangjieDevEco"
             factoryClass="org.cangnova.cangjie.deveco.ui.CangjieDevEcoToolWindowFactory"
-            icon="AllIcons.Toolwindows.ToolWindowPalette"
-        />
+            icon="AllIcons.Toolwindows.ToolWindowPalette"/>
+
+        <!-- 语言壳（deveco-language-shell.xml） -->
+        <lang.parserDefinition
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.parsing.CangJieParserDefinition"/>
+        <projectService
+            serviceInterface="com.intellij.psi.impl.file.PsiDirectoryFactory"
+            serviceImplementation="org.cangnova.cangjie.psi.impl.CangJieDirectoryFactory"
+            overrides="true"/>
+        <lang.commenter
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.deveco.ide.commenter.DevEcoCangJieCommenter"/>
+        <lang.syntaxHighlighterFactory
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.deveco.highlighter.DevEcoCangJieSyntaxHighlighterFactory"/>
+
+        <!-- 文件类型（deveco-filetypes.xml） -->
+        <fileType
+            name="CangJie"
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.lang.CangJieFileType"
+            extensions="cj"
+            fieldName="INSTANCE"/>
+        <fileType
+            name="cjo"
+            implementationClass="org.cangnova.cangjie.lang.declarations.CangJieBuiltInFileType"
+            extensions="cjo"
+            fieldName="INSTANCE"/>
+
+        <!-- 编辑器辅助（deveco-editor.xml） -->
+        <lang.foldingBuilder
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.deveco.ide.editor.folding.DevecoCangJieFoldingBuilder"/>
+        <lang.braceMatcher
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.deveco.ide.editor.DevecoCangJiePairedBraceMatcher"/>
+
+        <!-- 分析平台 provider（deveco-analysis-entry.xml） -->
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderFactory"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaDeclarationProviderFactory"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderMerger"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaDeclarationProviderMerger"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.packages.CangJiePackageProviderFactory"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPackageProviderFactory"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.packages.CangJiePackageProviderMerger"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPackageProviderMerger"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieAnnotationsResolverFactory"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaAnnotationsResolverFactory"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.CaPlatformSettings"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPlatformSettings"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CangJieProjectStructureProvider"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.projectStructure.DevecoCaProjectStructureProvider"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CaModuleProvider"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.projectStructure.DevecoCaModuleProvider"/>
+
+        <!-- Analysis API session / 诊断高亮（deveco-analysis-api-cfir-entry.xml 的一部分） -->
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.session.CaSessionProvider"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.cfir.session.CaCfirSessionProvider"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.modification.CaSourceModificationService"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.cfir.modification.CaCfirSourceModificationService"/>
+        <highlightVisitor
+            implementation="org.cangnova.cangjie.deveco.highlighter.visitor.DevecoCangJieDiagnosticHighlightVisitor"/>
+        <highlightRangeExtension
+            implementation="org.cangnova.cangjie.deveco.highlighter.visitor.DevecoCangJieDiagnosticHighlightVisitor"/>
+
+        <!-- 上游 impl-base（cangjie-analysis-api-impl-base.xml） -->
+        <registryKey
+            defaultValue="false"
+            description="Enables Cangjie Analysis API statistics collection and reporting to OpenTelemetry."
+            key="cangjie.analysis.statistics"
+            restartRequired="true"/>
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.analysis.api.permissions.CaAnalysisPermissionRegistry"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.permissions.CaBaseAnalysisPermissionRegistry"/>
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.permissions.CaAnalysisPermissionOptions"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.platform.permissions.CaDefaultAnalysisPermissionOptions"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.permissions.CaAnalysisPermissionChecker"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.permissions.CaBaseAnalysisPermissionChecker"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.restrictedAnalysis.CaRestrictedAnalysisService"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.restrictedAnalysis.CaBaseRestrictedAnalysisService"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.projectStructure.CaModuleProvider"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.projectStructure.CaBaseModuleProvider"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CaResolutionScopeProvider"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.projectStructure.CaBaseResolutionScopeProvider"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CaGlobalSearchScopeMerger"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.projectStructure.CangJieOptimizingGlobalSearchScopeMerger"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CaContentScopeProvider"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.projectStructure.CaBaseContentScopeProvider"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.CangJieMessageBusProvider"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.platform.CangJieProjectMessageBusProvider"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.lifetime.CaLifetimeTracker"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.lifetime.CaBaseLifetimeTracker"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.lifetime.CaLifetimeTokenFactory"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.platform.lifetime.CaReadActionConfinementLifetimeTokenFactory"/>
+
+        <!-- 上游 stubs（cangjie-analysis-stubs.xml） -->
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.stubs.CaStubPlatformState"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.stubs.CaStubFileProvider"
+            serviceImplementation="org.cangnova.cangjie.analysis.stubs.CaStubFileProviderImpl"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.stubs.CaStubPackageIndex"
+            serviceImplementation="org.cangnova.cangjie.analysis.stubs.CaStubPackageIndexImpl"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.stubs.CaStubIndexFacade"
+            serviceImplementation="org.cangnova.cangjie.analysis.stubs.CaStubIndexFacadeImpl"/>
+
+        <!-- 上游 low-level CFIR（cangjie-low-level-api-cfir.xml） -->
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.LLResolutionFacadeService"/>
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.LLCfirGlobalResolveComponents"/>
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionCache"/>
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.projectStructure.LLCfirBuiltinsSessionFactory"/>
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.file.structure.LLCfirDeclarationModificationService"/>
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.file.structure.LLCfirInBlockModificationTracker"/>
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionInvalidationService"/>
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionInvalidationEventPublisher"/>
+        <projectService serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.statistics.LLStatisticsService"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.low.level.api.cfir.api.services.LLCfirElementByPsiElementChooser"
+            serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.services.LLRealCfirElementByPsiElementChooser"/>
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.resolution.CaResolutionActivityTracker"
+            serviceImplementation="org.cangnova.cangjie.analysis.low.level.api.cfir.lazy.resolve.LLCfirResolutionActivityTracker"/>
+
+        <!-- 上游 cj-references（cangjie-cj-references.xml） -->
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.idea.references.CangJieReferenceMutateService"
+            serviceImplementation="org.cangnova.cangjie.idea.references.CangJieReferenceMutateServiceImpl"/>
+        <lang.findUsagesProvider
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.idea.search.CangJieFindUsagesProvider"/>
+        <referencesSearch implementation="org.cangnova.cangjie.idea.search.CangJieReferencesSearchExecutor"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.psi.CangJieReferenceProvidersService"
+            serviceImplementation="org.cangnova.cangjie.analysis.references.CangJieReferenceProvidersServiceImpl"/>
+
+        <!-- 上游 symbol-light-declarations（cangjie-symbol-light-declarations.xml） -->
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.lightDeclarations.CaLightDeclarationProvider"
+            serviceImplementation="org.cangnova.cangjie.analysis.light.declarations.symbol.CaSymbolLightDeclarationProvider"/>
     </extensions>
+
+    <!-- ===== org.cangnova.cangjie 扩展 ===== -->
+    <extensions defaultExtensionNs="org.cangnova.cangjie">
+        <psiReferenceProvider implementation="org.cangnova.cangjie.analysis.api.cfir.references.CaCfirSimpleNameReference$Provider"/>
+    </extensions>
+
+    <!-- ===== 宿主鸿蒙工程同步扩展点（deveco-host-sync.xml，仅真实 DevEco 提供对应 EP） ===== -->
+    <extensions defaultExtensionNs="com.huawei.deveco.projectmodel.ohos">
+        <projectInit
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.DevecoCangjieProjectInit"
+            order="last"/>
+        <preSync
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.DevecoCangjiePreSync"
+            order="last"/>
+        <syncModule
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.DevecoCangjieSyncModule"
+            order="last"/>
+        <postSync
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.DevecoCangjiePostSync"
+            order="last"/>
+    </extensions>
+
+    <!-- ===== project listeners（session 失效 + low-level CFIR） ===== -->
+    <projectListeners>
+        <listener
+            class="org.cangnova.cangjie.analysis.api.cfir.session.CaCfirSessionProvider$SessionInvalidationListener"
+            topic="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionInvalidationListener"/>
+        <listener
+            class="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionInvalidationService$LLCangJieModificationEventListener"
+            topic="org.cangnova.cangjie.analysis.api.platform.modification.KotlinModificationEventListener"/>
+        <listener
+            class="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionInvalidationService$LLPsiModificationTrackerListener"
+            topic="com.intellij.psi.util.PsiModificationTracker$Listener"/>
+        <listener
+            class="org.cangnova.cangjie.analysis.low.level.api.cfir.file.structure.LLCfirInBlockModificationListenerForCodeFragments"
+            topic="org.cangnova.cangjie.analysis.low.level.api.cfir.file.structure.LLCfirInBlockModificationListener"/>
+        <listener
+            class="org.cangnova.cangjie.analysis.low.level.api.cfir.file.structure.LLCfirInBlockModificationTracker$Listener"
+            topic="org.cangnova.cangjie.analysis.low.level.api.cfir.file.structure.LLCfirInBlockModificationListener"/>
+    </projectListeners>
 </idea-plugin>
