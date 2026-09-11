@@ -23,5 +23,8 @@
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.CaPlatformSettings"
             serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPlatformSettings"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CangJieProjectStructureProvider"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.projectStructure.DevecoCaProjectStructureProvider"/>
     </extensions>
 </idea-plugin>
