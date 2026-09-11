@@ -1,0 +1,16 @@
+<idea-plugin>
+    <!-- DevEco 仓颉文件类型：.cj 语言文件与 .cjo 编译产物（STUBS 声明来源）。 -->
+    <extensions defaultExtensionNs="com.intellij">
+        <fileType
+            name="CangJie"
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.lang.CangJieFileType"
+            extensions="cj"
+            fieldName="INSTANCE"/>
+        <fileType
+            name="cjo"
+            implementationClass="org.cangnova.cangjie.lang.declarations.CangJieBuiltInFileType"
+            extensions="cjo"
+            fieldName="INSTANCE"/>
+    </extensions>
+</idea-plugin>

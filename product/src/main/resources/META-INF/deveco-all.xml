@@ -6,6 +6,8 @@
                  + Analysis API CFIR session（deveco-analysis-api-cfir-entry）。
     -->
     <xi:include href="/META-INF/deveco-language-shell.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/deveco-filetypes.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/deveco-editor.xml" xpointer="xpointer(/idea-plugin/*)"/>
     <xi:include href="/META-INF/deveco-analysis-entry.xml" xpointer="xpointer(/idea-plugin/*)"/>
     <xi:include href="/META-INF/deveco-analysis-api-cfir-entry.xml" xpointer="xpointer(/idea-plugin/*)"/>
 </idea-plugin>
