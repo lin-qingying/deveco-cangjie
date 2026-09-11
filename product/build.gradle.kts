@@ -10,29 +10,8 @@ plugins {
 val devEcoHome = providers.environmentVariable("DEVECO_HOME")
     .orElse(providers.gradleProperty("devEcoHome"))
 val syncPlatformVersion = providers.gradleProperty("devecoSyncPlatformVersion")
-val bundledCangjiePluginId = providers.gradleProperty("devecoBundledCangjiePluginId")
 val cangjieIdeVersion = providers.gradleProperty("cangjieIdeVersion")
 val cangjieRootDir = rootProject.layout.projectDirectory.asFile.parentFile
-val officialCangjieRuntimeDir = rootProject.layout.projectDirectory.dir("lib/plugin/cangjie/lib")
-val officialCangjieRuntimeJars = fileTree(officialCangjieRuntimeDir.asFile) {
-    include("*.jar")
-}
-val officialCangjieRuntimeResourceIncludes = listOf(
-    "templates/**",
-    "cjlint/**",
-)
-val requiredOfficialCangjieJars = listOf(
-    "Cangjie-Support-Plugin-5.0.13.200.jar",
-    "Cangjie-deveco-plugins-5.0.13.200.jar",
-    "Cangjie-project-mgmt-5.0.13.200.jar",
-    "Cangjie-SDK-Manager-5.0.13.200.jar",
-    "Cangjie-dap-client-5.0.13.200.jar",
-    "cjformat-5.0.13.200.jar",
-    "cjlint-5.0.13.200.jar",
-)
-val officialCangjieRuntimePath = officialCangjieRuntimeDir.asFile.absolutePath
-val requiredOfficialCangjieJarNames = requiredOfficialCangjieJars.toList()
-val requiredOfficialCangjieDirNames = listOf("templates", "cjlint")
 val cangjieFrontendRuntimeProjectPaths = listOf(
     ":common",
     ":util",
@@ -90,31 +69,6 @@ fun cangjieRuntimeJarPath(projectPath: String): String {
     ).absolutePath
 }
 
-val checkOfficialCangjieRuntime by tasks.registering {
-    inputs.dir(officialCangjieRuntimeDir)
-    inputs.property("runtimePath", officialCangjieRuntimePath)
-    inputs.property("requiredJarNames", requiredOfficialCangjieJarNames)
-    inputs.property("requiredDirNames", requiredOfficialCangjieDirNames)
-
-    doLast {
-        val runtimeDir = File(inputs.properties["runtimePath"] as String)
-        val jarNames = inputs.properties["requiredJarNames"] as Iterable<*>
-        val dirNames = inputs.properties["requiredDirNames"] as Iterable<*>
-        val missingFiles = jarNames
-            .map { File(runtimeDir, it.toString()) }
-            .filter { !it.isFile }
-
-        val missingDirs = dirNames
-            .map { File(runtimeDir, it.toString()) }
-            .filter { !it.isDirectory }
-
-        if (missingFiles.isNotEmpty() || missingDirs.isNotEmpty()) {
-            val missing = (missingFiles + missingDirs).joinToString(separator = "\n") { " - ${it.absolutePath}" }
-            throw GradleException("DevEco Cangjie 官方运行时资源不完整：\n$missing")
-        }
-    }
-}
-
 val checkCangjieFrontendRuntime by tasks.registering {
     inputs.files(cangjieFrontendRuntimeJars)
     inputs.property("jarPaths", cangjieFrontendRuntimeJarPaths)
@@ -159,7 +113,6 @@ dependencies {
     implementation(project(":modules:core"))
     implementation(project(":modules:deveco-bridge"))
 
-    runtimeOnly(officialCangjieRuntimeJars)
     runtimeOnly(cangjieFrontendRuntimeJars)
     runtimeOnly(libs.bundles.jackson)
     runtimeOnly(libs.toml4j)
@@ -172,9 +125,6 @@ dependencies {
     intellijPlatform {
         if (devEcoHome.isPresent) {
             local(file(devEcoHome.get()))
-            if (bundledCangjiePluginId.isPresent) {
-                bundledPlugin(bundledCangjiePluginId.get())
-            }
         } else {
             intellijIdea(syncPlatformVersion.get())
         }
@@ -208,14 +158,9 @@ tasks {
     }
 
     buildPlugin {
-        dependsOn(checkOfficialCangjieRuntime)
         dependsOn(checkCangjieFrontendRuntime)
         dependsOn(checkPluginRuntimeClasspath)
         archiveBaseName.set("cangjie-deveco")
-        from(officialCangjieRuntimeDir) {
-            officialCangjieRuntimeResourceIncludes.forEach(::include)
-            into("lib")
-        }
     }
 
     runIde {
