@@ -36,8 +36,24 @@ fun cangjieJar(projectPath: String): File {
 }
 
 val cangjieForIdeJars = files(
-    listOf(":common", ":psi", ":code-insight:api", ":code-insight:highlighting", ":code-insight:formatting", ":code-insight:folding")
-        .map(::cangjieJar)
+    listOf(
+        ":common",
+        ":psi",
+        ":code-insight:api",
+        ":code-insight:highlighting",
+        ":code-insight:formatting",
+        ":code-insight:folding",
+        ":cfir:cfir-common",
+        ":cfir:cfir-cones",
+        ":cfir:cfir-tree",
+        ":analysis:analysis-api",
+        ":analysis:analysis-api-platform-interface",
+        ":analysis:analysis-api-impl-base",
+        ":analysis:analysis-api-cfir",
+        ":analysis:analysis-api-standalone",
+        ":analysis:low-level-api-cfir",
+        ":analysis:cj-references",
+    ).map(::cangjieJar)
 )
 
 dependencies {

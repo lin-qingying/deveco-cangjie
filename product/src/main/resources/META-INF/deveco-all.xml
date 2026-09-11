@@ -2,7 +2,8 @@
     <!--
         deveco 插件自注册扩展聚合。
         随重构阶段逐项聚合：语言壳 / 语义链路 / 鸿蒙工程模型 / 运行构建 / 调试器等。
-        阶段 2：聚合语言壳（deveco-language-shell）。
+        阶段 2：语言壳（deveco-language-shell）+ 分析平台 provider（deveco-analysis-entry）。
     -->
     <xi:include href="/META-INF/deveco-language-shell.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <xi:include href="/META-INF/deveco-analysis-entry.xml" xpointer="xpointer(/idea-plugin/*)"/>
 </idea-plugin>

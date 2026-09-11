@@ -1,0 +1,27 @@
+<idea-plugin>
+    <!--
+        DevEco 语义链路：分析平台 provider 工厂接线。
+        将上游 analysis-api-platform-interface 的 provider factory 注册为 projectService，
+        供上游 session 构造链消费（声明/包/注解解析器）。
+    -->
+    <extensions defaultExtensionNs="com.intellij">
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderFactory"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaDeclarationProviderFactory"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderMerger"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaDeclarationProviderMerger"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.packages.CangJiePackageProviderFactory"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPackageProviderFactory"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.packages.CangJiePackageProviderMerger"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPackageProviderMerger"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieAnnotationsResolverFactory"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaAnnotationsResolverFactory"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.analysis.api.platform.CaPlatformSettings"
+            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPlatformSettings"/>
+    </extensions>
+</idea-plugin>
