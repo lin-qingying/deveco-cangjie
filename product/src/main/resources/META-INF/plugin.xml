@@ -58,10 +58,18 @@
             factoryClass="org.cangnova.cangjie.deveco.ui.CangjieDevEcoToolWindowFactory"
             icon="AllIcons.Toolwindows.ToolWindowPalette"/>
 
-        <!-- 语言壳（deveco-language-shell.xml） -->
+        <!-- 配色设置页与配色方案 -->
+        <additionalTextAttributes scheme="Default" file="colorScheme/DefaultDevecoCangJie.xml"/>
+        <additionalTextAttributes scheme="Darcula" file="colorScheme/DarculaDevecoCangJie.xml"/>
+        <colorSettingsPage implementation="org.cangnova.cangjie.deveco.highlighter.DevEcoCangJieColorSettingsPage"/>
+
+        <!-- 语言壳 -->
         <lang.parserDefinition
             language="CangJie"
             implementationClass="org.cangnova.cangjie.parsing.CangJieParserDefinition"/>
+        <lang.syntaxHighlighterFactory
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.deveco.highlighter.DevEcoCangJieSyntaxHighlighterFactory"/>
         <projectService
             serviceInterface="com.intellij.psi.impl.file.PsiDirectoryFactory"
             serviceImplementation="org.cangnova.cangjie.psi.impl.CangJieDirectoryFactory"
@@ -69,9 +77,6 @@
         <lang.commenter
             language="CangJie"
             implementationClass="org.cangnova.cangjie.deveco.ide.commenter.DevEcoCangJieCommenter"/>
-        <lang.syntaxHighlighterFactory
-            language="CangJie"
-            implementationClass="org.cangnova.cangjie.deveco.highlighter.DevEcoCangJieSyntaxHighlighterFactory"/>
 
         <!-- 文件类型（deveco-filetypes.xml） -->
         <fileType
