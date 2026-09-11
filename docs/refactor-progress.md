@@ -193,3 +193,19 @@
 | `:modules:foundation:test` | 4 测试 0 失败 |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · UX：建立 `modules/ide/ux`（移植图标与通知）
+
+**依据**：`../intellij-ide/modules/ide/ux`（仅依赖 foundation，667 行 + 图标资源）。
+
+**改动**：整体移植 `icon/*`（`CangJieIcons` / `CjpmIcons` / `CangJieBaseResourcesIcons`）、
+`notifications/*`（`CjNotifications` / `CjNotificationProvider` / `CompileDriverNotifications` /
+`CangJieCompilerBundle`）与 `icons/` 资源；`compileOnly` 上游 `psi` jar（`AbstractCangJieBundle`）；
+`settings.gradle.kts` 注册模块并纳入 `product` 依赖。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:ide:ux:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+
