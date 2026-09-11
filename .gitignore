@@ -5,3 +5,5 @@
 build
 *.iml
 local.properties
+# 官方插件工件（Cangjie-*-5.0.13.200.jar 等）：重构后不依赖官方 jar，不入库。
+lib/
