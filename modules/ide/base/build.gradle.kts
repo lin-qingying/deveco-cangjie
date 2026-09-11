@@ -1,3 +1,4 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -63,11 +64,15 @@ dependencies {
 
     compileOnly(cangjieForIdeJars)
 
+    testImplementation(kotlin("test"))
+    testImplementation(cangjieForIdeJars)
+
     intellijPlatform {
         if (devEcoHome.isPresent) {
             local(file(devEcoHome.get()))
         } else {
             intellijIdea(syncPlatformVersion.get())
         }
+        testFramework(TestFrameworkType.Platform)
     }
 }
