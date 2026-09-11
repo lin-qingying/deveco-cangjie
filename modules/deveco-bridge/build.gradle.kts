@@ -32,11 +32,17 @@ dependencies {
     implementation(kotlin("stdlib"))
     implementation(project(":modules:core"))
     implementation(project(":modules:domain:project-model"))
+    // SDK/hvigor 定位与环境注入（纯 Kotlin）；宿主 EP 实现（hostSync）调用它。
+    implementation(project(":modules:domain:toolchain"))
 
     if (devEcoHome.isPresent) {
         // 宿主 ohos-project-model 内置插件 jar（sync EP 接口定义）。
         implementation(fileTree(File(devEcoHome.get(), "plugins/openharmony/lib")) {
             include("ohos-project-model-*.jar")
+        })
+        // 宿主 hvigor-support 内置插件 jar（com.huawei.hvigor.api.*：filterFactory / extendEnvProvider 接口）。
+        implementation(fileTree(File(devEcoHome.get(), "plugins/hvigor-support/lib")) {
+            include("hvigor-support-*.jar")
         })
     }
 

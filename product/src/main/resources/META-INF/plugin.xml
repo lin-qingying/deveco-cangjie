@@ -252,6 +252,14 @@
             implementation="org.cangnova.cangjie.deveco.schema.DevEcoHarmonyJsonSchemaProviderFactory"/>
     </extensions>
 
+    <!-- ===== 宿主 hvigor 扩展点：构建环境注入与控制台诊断过滤（deveco-run.xml） ===== -->
+    <extensions defaultExtensionNs="com.huawei.deveco.hvigor">
+        <extendEnvProvider
+            implementation="org.cangnova.cangjie.deveco.bridge.hvigor.DevEcoCangjieBuildEnvProvider"/>
+        <filterFactory
+            implementation="org.cangnova.cangjie.deveco.bridge.hvigor.DevEcoCangjieBuildFilterFactory"/>
+    </extensions>
+
     <!-- ===== 宿主鸿蒙工程同步扩展点（deveco-host-sync.xml，仅真实 DevEco 提供对应 EP） ===== -->
     <extensions defaultExtensionNs="com.huawei.deveco.projectmodel.ohos">
         <projectInit

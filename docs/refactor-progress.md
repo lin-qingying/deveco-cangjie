@@ -10,7 +10,7 @@
 | 1 去官方化脚手架 | 完成 | 移除 7 个官方 jar 依赖；插件 ID 改为 `org.cangnova.cangjie.deveco`；废弃官方运行时 `xi:include` 全量重注册；三道产物校验任务 | — |
 | 2 语言壳与语义链路 | 完成 | 文件类型 / parser / 语法高亮 / 配色页 / 注释器 / 折叠 / 括号匹配；Analysis API provider 工厂、CFIR session、诊断高亮；格式化与代码风格设置页；导航策略；find usages / references；语言壳与折叠冒烟测试 | 类型层级、调用层级等按需补 |
 | 3 鸿蒙工程模型与同步 | 进行中 | `domain:project-model`（build-profile / module / oh-package 解析，JSON5 归一 + 单测）；**整工程扫描 + 模块本地依赖图**；宿主同步 EP 接线（projectInit / preSync / syncModule / postSync，preSync 已落地扫描与缓存）；工程结构 provider 骨架；鸿蒙 JSON5 配置 JSON Schema 校验（自实现 Provider） | 同步流程到真实 DevEco 宿主的端到端验证；模块依赖 → Analysis session 映射深化 |
-| 4 构建与运行 | 未开始 | — | SDK/hvigor toolchain、Run Configuration、HAP 构建 |
+| 4 构建与运行 | 进行中 | `domain:toolchain`（DevEco 安装布局探测、工程工具链配置、hvigor 环境注入、仓颉 SDK 定位，含单测）；宿主 `com.huawei.deveco.hvigor` 的 `extendEnvProvider` / `filterFactory` 自实现（deveco-bridge，含构建控制台诊断跳转过滤） | `ide:run`（Run Configuration / HAP 构建 / 构建事件）；`com.huawei.deveco.build` compileBuildListener |
 | 5 调试 | 未开始 | — | OpenHarmony debugger 接入 |
 | 6 高级能力与差异化 | 未开始 | — | dts2cj、模板、profiler 等 |
 | 7 清理与发布 | 未开始 | — | 文档、CI、发布 |
@@ -51,3 +51,32 @@
   - `DevecoCangjiePreSync`（hostSync）：preSync 阶段执行扫描并写入缓存，日志输出模块数与依赖边数。
 
 **验证**：`./gradlew :modules:domain:project-model:test :modules:ide:base:test :product:buildPlugin`（离线、`-Pkotlin.compiler.execution.strategy=in-process`）。
+
+### 2026-09-11 · 阶段 4：工具链（SDK/hvigor 定位与环境注入）
+
+**目标**：落地 `modules:domain:toolchain` 与宿主 `com.huawei.deveco.hvigor` 扩展点自实现（capability #17）。
+
+**依据**：宿主 `hvigor-support` 插件声明的 EP（`filterFactory`/`extendEnvProvider`，接口 `com.huawei.hvigor.api.*`）与本机 DevEco 6.1 实测安装布局；官方对应实现为 `CangjieBuildEnvImpl` / `CangjieBuildFilterFactory`（`external/.../sdk-mgmt`），本实现只对齐语义、不复用其类。
+
+**改动**：
+
+- 新增 `modules/domain/toolchain`（纯 Kotlin，仅 stdlib + 文件系统，可独立单测）：
+  - `DevEcoInstallLayout`：探测 DevEco 安装目录（`sdk/default/{openharmony,hms}`、`tools/{node,hvigor,ohpm}`、`jbr`），缺失项记入 `issues`。
+  - `HarmonyProjectToolchainConfig`：读 `local.properties`（`sdk.dir`/`hwsdk.dir`/`nodejs.dir`）与 `hvigor/hvigor-config.json5` 的 `hvigorVersion`；**不用 `java.util.Properties`**（会把 Windows 路径反斜杠当转义符），改为按行解析。
+  - `HvigorEnvironmentResolver`：组合安装布局 + 工程配置，产出 `DEVECO_SDK_HOME` / `NODE_HOME` / `OHPM_HOME` / `HVIGOR_HOME` / `JAVA_HOME` 与前置 `PATH`（不覆盖原 PATH）。
+  - `CangjieSdkLocator`：`DEVECO_CANGJIE_SDK_PATH` → `CANGJIE_HOME` → 安装目录候选。
+- `modules/deveco-bridge`（hostSync，对真实宿主编译）：
+  - `DevEcoCangjieBuildEnvProvider`（`HvigorExtendEnvProvider`）：注入 `DEVECO_CANGJIE_CONFIG_PATH` / `DEVECO_CANGJIE_PLUGIN_ENABLED` / `DEVECO_HVIGOR_CANGJIE_PLUGIN`（存在时）/ `DEVECO_CANGJIE_SDK_PATH`（可解析时）。
+  - `DevEcoCangjieBuildFilterFactory` + `DevEcoCangjieBuildOutputFilter`（`HvigorFilterFactory`）：把 hvigor 控制台 `==> <path>:<line>:<col>` 诊断行解析为文件跳转。
+    - 不使用 `AbstractFileHyperlinkFilter`——它位于 IDE 产品 jar（`app.jar`），不在平台 API 编译类路径上。
+- `settings.gradle.kts` 注册新模块；`modules/deveco-bridge/build.gradle.kts` 增加 toolchain 依赖与宿主 `plugins/hvigor-support/lib/hvigor-support-*.jar` 编译依赖；`product/.../plugin.xml` 注册两个 hvigor 扩展点。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:domain:project-model:test` | 9 测试 0 失败 |
+| `:modules:domain:toolchain:test` | 10 测试 0 失败 |
+| `:modules:ide:base:test` | 11 测试 0 失败 |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+| `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（联网） | BUILD SUCCESSFUL（hostSync 对真实 DevEco 6.1） |
