@@ -282,6 +282,12 @@
             implementation="org.cangnova.cangjie.deveco.bridge.hvigor.DevEcoCangjieBuildFilterFactory"/>
     </extensions>
 
+    <!-- ===== 宿主构建扩展点：编译构建生命周期（deveco-run.xml） ===== -->
+    <extensions defaultExtensionNs="com.huawei.deveco.build">
+        <compileBuildListener
+            implementation="org.cangnova.cangjie.deveco.bridge.buildsystem.DevEcoCangjieCompileBuildListener"/>
+    </extensions>
+
     <!-- ===== 宿主鸿蒙工程同步扩展点（deveco-host-sync.xml，仅真实 DevEco 提供对应 EP） ===== -->
     <extensions defaultExtensionNs="com.huawei.deveco.projectmodel.ohos">
         <projectInit

@@ -21,6 +21,11 @@ object DevEcoProjectModelCache {
 
     fun get(projectPath: String): HarmonyProjectSnapshot? = snapshots[projectPath]
 
+    /** 使指定工程的快照失效（如构建结束、工程配置可能被改写时），下次读取将重新扫描。 */
+    fun invalidate(projectPath: String) {
+        snapshots.remove(projectPath)
+    }
+
     fun clear() {
         snapshots.clear()
     }

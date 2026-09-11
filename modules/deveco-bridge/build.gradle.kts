@@ -44,6 +44,10 @@ dependencies {
         implementation(fileTree(File(devEcoHome.get(), "plugins/hvigor-support/lib")) {
             include("hvigor-support-*.jar")
         })
+        // 宿主编译构建扩展点接口（com.huawei.deveco.build.ohos.api.CompileBuildListener）。
+        implementation(fileTree(File(devEcoHome.get(), "plugins/openharmony/lib")) {
+            include("build-system-*.jar")
+        })
     }
 
     intellijPlatform {

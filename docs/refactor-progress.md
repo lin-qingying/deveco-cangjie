@@ -134,3 +134,27 @@
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 | `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（联网） | BUILD SUCCESSFUL |
 
+### 2026-09-11 · 阶段 4：宿主编译构建生命周期监听（compileBuildListener）
+
+**依据**：宿主扩展点 `com.huawei.deveco.build`（接口
+`com.huawei.deveco.build.ohos.api.CompileBuildListener`，位于
+`plugins/openharmony/lib/build-system-*.jar`），方法 `buildStart(Project)` / `buildEnd(Project, boolean)`
+/ 默认 `buildEndForClean(Project, boolean)`；官方实现为 `CangjieRunBuildListener`（`external/.../project-mgmt`），
+本实现只对齐生命周期语义、不复用其类。
+
+**改动**：
+
+- 新增 `modules/deveco-bridge`（hostSync）`bridge/buildsystem/DevEcoCangjieCompileBuildListener`：
+  记录构建开始/结束/clean；构建结束与 clean 后使工程模型缓存失效
+  （构建可能改写 build-profile / hvigor 配置，下次读取重新扫描）。
+- `DevEcoProjectModelCache` 新增 `invalidate(projectPath)`。
+- `product/.../plugin.xml` 注册 `com.huawei.deveco.build` 的 `compileBuildListener`；
+  `deveco-bridge/build.gradle.kts` 增加宿主 `plugins/openharmony/lib/build-system-*.jar` 编译依赖。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（联网） | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+
