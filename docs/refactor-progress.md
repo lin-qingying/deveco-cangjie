@@ -158,3 +158,27 @@
 | `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（联网） | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 基础设施：建立 `modules/foundation`（移植核心子集）
+
+**依据**：`../intellij-ide/modules/foundation`（Apache-2.0，保留原始许可头）。`ide:run` / `package-manager` 等
+后续移植模块均依赖它，故先行建立。
+
+**改动**：
+
+- 新建 `modules/foundation`（平台感知模块；`compileOnly` 上游 `psi` jar 以取得 `AbstractCangJieBundle`）。
+- 移植（第一批，均为无第三方依赖者）：`CjConstants`、`result/CjResult`、
+  `messages/CangJieBundle`（+ `CangJieBundle.properties` / `_zh_CN.properties`）、
+  `utils/{Strings,fileUtils,pathUtil,addToStdlib}`。
+- `settings.gradle.kts` 注册模块；`product/build.gradle.kts` 纳入 `implementation`。
+- 新增 `FoundationUtilsTest`（`collapseSpaces` / `join` / `substringWithContext` / bundle 资源打包）。
+
+**后续**：按需继续移植 `utils/{Collections,utils,applicationUtils,concurrent,AsyncValue}`、`task/*`、`process/*`、
+`facet/*`、`projectStructure/*`（facet/JPS 属 cjpm 场景，DevEco 侧按需取舍）。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:foundation:test` | 4 测试 0 失败 |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+

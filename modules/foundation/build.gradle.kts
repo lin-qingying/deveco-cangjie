@@ -1,0 +1,58 @@
+import org.jetbrains.intellij.platform.gradle.TestFrameworkType
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.intellij.platform.module")
+}
+
+// 基础设施：消息 bundle、常量、通用工具（Strings / fileUtils / pathUtil / CjResult 等）。
+// 移植自 intellij-ide modules/foundation（按需分批移植，当前仅纳入核心子集）。
+// 消息 bundle 基类 AbstractCangJieBundle 来自上游 for-ide（psi jar）。
+val devEcoHome = providers.environmentVariable("DEVECO_HOME")
+    .orElse(providers.gradleProperty("devEcoHome"))
+val syncPlatformVersion = providers.gradleProperty("devecoSyncPlatformVersion")
+val cangjieIdeVersion = providers.gradleProperty("cangjieIdeVersion")
+val cangjieRootDir = rootProject.layout.projectDirectory.asFile.parentFile
+
+/** 上游 for-ide 工件路径：`<模块>/build/libs/<名>-<version>.jar`。 */
+fun cangjieJar(projectPath: String): File {
+    val segments = projectPath.removePrefix(":").split(":")
+    val baseName = segments.last()
+    return File(
+        cangjieRootDir,
+        segments.joinToString(File.separator) + File.separator + "build" + File.separator +
+            "libs" + File.separator + "$baseName-${cangjieIdeVersion.get()}.jar",
+    )
+}
+
+// AbstractCangJieBundle 等消息基类位于上游 psi jar。
+val cangjieForIdeJars = files(cangjieJar(":psi"))
+
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_21)
+        freeCompilerArgs.add("-Xjvm-default=all")
+        // 上游 for-ide jar 由 pre-release Kotlin 产出；消费其符号时放行该检查。
+        freeCompilerArgs.add("-Xskip-prerelease-check")
+    }
+}
+
+dependencies {
+    implementation(kotlin("stdlib"))
+
+    compileOnly(cangjieForIdeJars)
+
+    testImplementation(kotlin("test"))
+    testImplementation(cangjieForIdeJars)
+
+    intellijPlatform {
+        if (devEcoHome.isPresent) {
+            local(file(devEcoHome.get()))
+        } else {
+            intellijIdea(syncPlatformVersion.get())
+        }
+        testFramework(TestFrameworkType.Platform)
+    }
+}

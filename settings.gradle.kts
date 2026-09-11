@@ -73,6 +73,7 @@ dependencyResolutionManagement {
 }
 
 include(":product")
+include(":modules:foundation")
 include(":modules:core")
 include(":modules:deveco-bridge")
 include(":modules:ide:base")
