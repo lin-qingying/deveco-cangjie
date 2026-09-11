@@ -1,10 +1,12 @@
 <idea-plugin xmlns:xi="http://www.w3.org/2001/XInclude">
-    <id>com.huawei.cangjie-support-plugin</id>
+    <id>org.cangnova.cangjie.deveco</id>
     <name>Cangjie DevEco</name>
     <vendor url="https://github.com/lin-qingying">Lin_Qing_Ying</vendor>
     <description><![CDATA[
-        基于仓颉前端源码产物和 DevEco Studio 官方 Cangjie 运行时的增强插件。<br>
-        提供仓颉语言服务、鸿蒙项目同步、SDK 管理、格式化、Lint、DAP 调试和 DevEco 运行时状态入口。
+        独立、自包含的 DevEco Studio 仓颉插件。<br>
+        语义分析、补全、高亮、重构、类型信息与宏展开均直接基于仓颉前端源码（PSI / CFIR / Analysis API / code-insight），
+        不装载、不依赖 DevEco 官方 Cangjie 插件。<br>
+        提供仓颉鸿蒙开发所需的项目同步、SDK 管理、HAP 构建、设备部署与调试。
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
