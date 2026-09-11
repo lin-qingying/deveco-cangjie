@@ -7,6 +7,14 @@ plugins {
     id("org.jetbrains.intellij.platform")
 }
 
+// DevEco Studio 6.1（243 基线）JBR 为 JDK 21：插件字节码必须 ≤ 21，
+// 否则超出宿主可执行目标版本。核心语言壳模块用 Kotlin jvmToolchain(21)，
+// product 的 Java 侧同步对齐。
+java {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
 val devEcoHome = providers.environmentVariable("DEVECO_HOME")
     .orElse(providers.gradleProperty("devEcoHome"))
 val syncPlatformVersion = providers.gradleProperty("devecoSyncPlatformVersion")
