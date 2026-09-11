@@ -41,6 +41,8 @@ kotlin {
 
 dependencies {
     implementation(kotlin("stdlib"))
+    // ImmutableMap 等使用 vavr 容器（对齐 intellij-ide foundation 的依赖）。
+    implementation(libs.vavr)
 
     compileOnly(cangjieForIdeJars)
 
@@ -54,5 +56,7 @@ dependencies {
             intellijIdea(syncPlatformVersion.get())
         }
         testFramework(TestFrameworkType.Platform)
+        // utils/jsonSchema/SimpleJsonSchemaFileProvider 使用宿主 JSON 插件 API。
+        bundledPlugin("com.intellij.modules.json")
     }
 }

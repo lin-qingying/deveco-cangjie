@@ -172,8 +172,13 @@
 - `settings.gradle.kts` 注册模块；`product/build.gradle.kts` 纳入 `implementation`。
 - 新增 `FoundationUtilsTest`（`collapseSpaces` / `join` / `substringWithContext` / bundle 资源打包）。
 
-**后续**：按需继续移植 `utils/{Collections,utils,applicationUtils,concurrent,AsyncValue}`、`task/*`、`process/*`、
-`facet/*`、`projectStructure/*`（facet/JPS 属 cjpm 场景，DevEco 侧按需取舍）。
+**后续**：按需继续移植 `task/*`、`process/*`、`facet/*`、`projectStructure/*`、`namedpipe/*`
+（facet/JPS 属 cjpm 场景，DevEco 侧按需取舍）。
+
+**第二批（同批次提交）**：`utils/` 其余文件全部纳入 —— `AsyncValue`、`Collections`、`GenericPsiUtils`、
+`Graph`、`ImmutableMap`（引入 vavr）、`ReflectionUtil`、`RegitsryUtil`、`SmartSet`、`applicationUtils`、
+`concurrent`、`pluginVersionUtil`、`psiUtil`、`utils`、`jsonSchema/SimpleJsonSchemaFileProvider`
+（引入 `bundledPlugin("com.intellij.modules.json")`）。
 
 **验证记录**
 
