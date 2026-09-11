@@ -10,4 +10,7 @@
     <xi:include href="/META-INF/deveco-editor.xml" xpointer="xpointer(/idea-plugin/*)"/>
     <xi:include href="/META-INF/deveco-analysis-entry.xml" xpointer="xpointer(/idea-plugin/*)"/>
     <xi:include href="/META-INF/deveco-analysis-api-cfir-entry.xml" xpointer="xpointer(/idea-plugin/*)"/>
+    <!-- 宿主鸿蒙同步 EP：资源在 deveco-bridge 的 hostSync sourceSet，仅真实 DevEco 存在时打包；
+         fallback（IDEA 基线）构建下该资源缺失，属已知限制（fallback 只作构建载体）。 -->
+    <xi:include href="/META-INF/deveco-host-sync.xml" xpointer="xpointer(/idea-plugin/*)"/>
 </idea-plugin>
