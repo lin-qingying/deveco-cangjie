@@ -3,6 +3,7 @@
 package org.cangnova.cangjie.deveco.ide.base.projectStructure
 
 import com.intellij.openapi.project.Project
+import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import org.cangnova.cangjie.LanguageVersionSettings
@@ -37,8 +38,14 @@ class DevecoCaProjectStructureProvider(
         if (containingFile != null) {
             computeSpecialModule(containingFile)?.let { return it }
         }
-        // 骨架阶段：内容根映射未接入前，统一归到 not-under-content-root 模块；
-        // 后续基于 IDE 模块图做候选匹配（对齐 intellij-ide CaIdeProjectStructureProvider）。
+        // 工程内文件：按其所在 IntelliJ module 归属源码模块。
+        // equals/hashCode 基于 module 引用比较，多次构造对象仍保持一致身份。
+        val virtualFile = containingFile?.virtualFile
+        if (virtualFile != null) {
+            ProjectFileIndex.getInstance(project).getModuleForFile(virtualFile)?.let { omegaModule ->
+                return DevecoCaSourceModule(project, omegaModule)
+            }
+        }
         return getNotUnderContentRootModule(project)
     }
 
@@ -55,6 +62,9 @@ class DevecoCaProjectStructureProvider(
         project.putUserData(NOT_UNDER_CONTENT_ROOT_MODULE, newModule)
         return newModule
     }
+
+    /** 供快照构建等外部访问的内容根外兜底模块。 */
+    fun notUnderContentRootModule(): CaNotUnderContentRootModule = getNotUnderContentRootModule(project)
 
     /**
      * 骨架阶段使用默认目标平台；SDK 定位（阶段 4 toolchain）后按实际 SDK 平台替换。
