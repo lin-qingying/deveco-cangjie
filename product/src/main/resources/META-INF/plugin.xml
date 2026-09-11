@@ -102,6 +102,19 @@
             language="CangJie"
             implementationClass="org.cangnova.cangjie.deveco.ide.editor.DevecoCangJiePairedBraceMatcher"/>
 
+        <!-- 代码格式化（cangjie-formatter.xml 对齐：仅注册上游 formatting 模块已实现的项） -->
+        <lang.formatter
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.formatter.CangJieFormattingModelBuilder"/>
+        <langCodeStyleSettingsProvider
+            implementation="org.cangnova.cangjie.deveco.formatter.CangJieLanguageCodeStyleSettingsProvider"/>
+        <predefinedCodeStyle implementation="org.cangnova.cangjie.formatter.CangJieStyleGuideCodeStyle"/>
+        <registryKey
+            key="cangjie.formatter.allowTrailingCommaOnCallSite"
+            description="Allow a trailing comma on call-site"
+            defaultValue="false"
+            restartRequired="false"/>
+
         <!-- 分析平台 provider（deveco-analysis-entry.xml） -->
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderFactory"

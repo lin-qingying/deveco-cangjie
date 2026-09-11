@@ -39,9 +39,9 @@ class DevecoCangJieNavigationPolicyTest : BasePlatformTestCase() {
         val policy = ApplicationManager.getApplication().getService(CangJieDeclarationNavigationPolicy::class.java)
 
         val navigation = policy.getNavigationElement(function!!)
-        assertEquals(function, navigation, "源码声明的导航目标应为其自身")
+        assertEquals(function, navigation)
 
         val original = policy.getOriginalElement(function)
-        assertEquals(function, original, "源码声明的原始元素应为其自身")
+        assertEquals(function, original)
     }
 }
