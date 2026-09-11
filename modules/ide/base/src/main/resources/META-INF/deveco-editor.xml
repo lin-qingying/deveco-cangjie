@@ -1,8 +1,11 @@
 <idea-plugin>
-    <!-- DevEco 编辑器辅助：代码折叠。 -->
+    <!-- DevEco 编辑器辅助：代码折叠、括号匹配。 -->
     <extensions defaultExtensionNs="com.intellij">
         <lang.foldingBuilder
             language="CangJie"
             implementationClass="org.cangnova.cangjie.deveco.ide.editor.folding.DevecoCangJieFoldingBuilder"/>
+        <lang.braceMatcher
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.deveco.ide.editor.DevecoCangJiePairedBraceMatcher"/>
     </extensions>
 </idea-plugin>
