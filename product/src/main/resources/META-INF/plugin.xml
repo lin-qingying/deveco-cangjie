@@ -77,6 +77,9 @@
         <lang.commenter
             language="CangJie"
             implementationClass="org.cangnova.cangjie.deveco.ide.commenter.DevEcoCangJieCommenter"/>
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.psi.CangJieDeclarationNavigationPolicy"
+            serviceImplementation="org.cangnova.cangjie.deveco.navigation.DevecoCangJieDeclarationNavigationPolicy"/>
 
         <!-- 文件类型（deveco-filetypes.xml） -->
         <fileType

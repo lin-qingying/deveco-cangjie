@@ -26,6 +26,9 @@
         <lang.syntaxHighlighterFactory
             language="CangJie"
             implementationClass="org.cangnova.cangjie.deveco.highlighter.DevEcoCangJieSyntaxHighlighterFactory"/>
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.psi.CangJieDeclarationNavigationPolicy"
+            serviceImplementation="org.cangnova.cangjie.deveco.navigation.DevecoCangJieDeclarationNavigationPolicy"/>
         <fileType
             name="CangJie"
             language="CangJie"
