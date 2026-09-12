@@ -22,6 +22,7 @@
     <depends>com.intellij.modules.vcs</depends>
     <depends>com.intellij.modules.xdebugger</depends>
     <depends>com.intellij.modules.json</depends>
+    <depends>org.toml.lang</depends>
     <depends>com.intellij.copyright</depends>
     <depends>org.jetbrains.plugins.terminal</depends>
     <depends>com.huawei.ohos</depends>
@@ -193,6 +194,14 @@
         <projectService
             serviceImplementation="org.cangnova.cangjie.run.CangJieBuildSessionsQueueManager"/>
 
+    </extensions>
+
+    <!-- CJPM 运行扩展（cjpm.xml，移植 intellij-ide domain/package-manager） -->
+    <extensions defaultExtensionNs="org.cangnova.cangjie.run">
+        <commandExecutor implementation="org.cangnova.cangjie.cjpm.run.CjpmCommandExecutor"/>
+        <projectTaskRunner implementation="org.cangnova.cangjie.cjpm.run.CjpmProjectTaskRunner"/>
+        <buildOutputParser implementation="org.cangnova.cangjie.cjpm.build.CjpmBuildOutputParser"/>
+
         <!-- Proto 调试器（protodebugger.xml，移植 intellij-ide ide/debugger-proto） -->
 
 
@@ -349,6 +358,26 @@
         <projectService
             serviceInterface="org.cangnova.cangjie.project.service.CjProjectsService"
             serviceImplementation="org.cangnova.cangjie.project.service.impl.CjProjectsServiceImpl"/>
+
+        <!-- CJPM（cjpm.xml，移植 intellij-ide domain/package-manager） -->
+        <projectProvider implementation="org.cangnova.cangjie.cjpm.project.CjpmProjectProvider"/>
+        <moduleBuilderProvider implementation="org.cangnova.cangjie.cjpm.wizard.CjpmModuleBuilderProvider"/>
+        <buildSystemId implementation="org.cangnova.cangjie.cjpm.project.CjpmBuildSystemId"/>
+        <fileType name="TOML" language="TOML" fileNames="cjpm.lock"/>
+        <completion.contributor
+            language="TOML"
+            implementationClass="org.cangnova.cangjie.cjpm.toml.completion.CjpmTomlCompletionContributor"/>
+        <localInspection
+            language="TOML"
+            shortName="CJPMProjectConfigVersionValueCheck"
+            bundle="messages.CJPMConfigInspectionBundle"
+            key="inspection.cjpm.config.check.value.version.display.name"
+            groupPath="Cangjie"
+            groupBundle="messages.InspectionsBundle"
+            groupKey="group.names.probable.bugs"
+            enabledByDefault="true"
+            level="ERROR"
+            implementationClass="org.cangnova.cangjie.cjpm.toml.inspection.ProjectVersionInspection"/>
 
         <!-- 配色设置页与配色方案 -->
         <additionalTextAttributes scheme="Default" file="colorScheme/DefaultDevecoCangJie.xml"/>
@@ -536,6 +565,8 @@
     <extensions defaultExtensionNs="org.cangnova.cangjie">
         <psiReferenceProvider implementation="org.cangnova.cangjie.analysis.api.cfir.references.CaCfirSimpleNameReference$Provider"/>
         <sdkDownload implementation="org.cangnova.cangjie.ide.project.structure.download.SdkDownloader"/>
+        <!-- CJPM 项目提供者（cjpm.xml，移植 intellij-ide domain/package-manager） -->
+        <commandProvider implementation="org.cangnova.cangjie.cjpm.actions.CjpmCommandProvider"/>
     </extensions>
 
     <!-- ===== 工具链：仓颉 SDK 检测器 / 发现器（deveco-toolchain.xml，移植 intellij-ide domain/toolchain） ===== -->
@@ -548,9 +579,19 @@
     <extensions defaultExtensionNs="JavaScript">
         <JsonSchema.ProviderFactory
             implementation="org.cangnova.cangjie.deveco.schema.DevEcoHarmonyJsonSchemaProviderFactory"/>
+
+        <ProviderFactory
+            implementation="org.cangnova.cangjie.cjpm.toml.jsonSchema.SimpleJsonShemaProviderFactory"/>
     </extensions>
 
     <!-- ===== 宿主 hvigor 扩展点：构建环境注入与控制台诊断过滤（deveco-run.xml） ===== -->
+    <!-- CJPM 依赖管理扩展（cjpm.xml，移植 intellij-ide domain/package-manager） -->
+    <extensions defaultExtensionNs="org.cangnova.cangjie.dependency">
+        <dependencyResolver implementation="org.cangnova.cangjie.cjpm.dependency.CjpmDependencyResolver"/>
+        <packageManager implementation="org.cangnova.cangjie.cjpm.dependency.CjpmPackageManager"/>
+        <repositoryProvider implementation="org.cangnova.cangjie.cjpm.dependency.CjpmRepositoryProvider"/>
+    </extensions>
+
     <extensions defaultExtensionNs="com.huawei.deveco.hvigor">
         <extendEnvProvider
             implementation="org.cangnova.cangjie.deveco.bridge.hvigor.DevEcoCangjieBuildEnvProvider"/>

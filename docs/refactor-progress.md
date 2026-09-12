@@ -331,3 +331,25 @@ postStartupActivity、4 个 applicationService 与 2 个 action。
 | `:modules:ide:run:compileKotlin`（含 CjDebugRunner） | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 包管理：建立 `modules/domain/package-manager`
+
+**依据**：`../intellij-ide/modules/domain/package-manager`（48 文件 / 7401 行）。
+
+**改动**：
+
+- 整体移植 cjpm：`config/toml|lock`（parser/differ/merger/validator）、`dependency`（resolver /
+  packageManager / repositoryProvider）、`build`、`run`、`project`、`toml`（fileType/completion/inspection/
+  jsonSchema）、`wizard`、`actions`；消息资源 CJPMConfigInspectionBundle / CjpmBundle。
+- `product/.../plugin.xml`：新增 `<depends>org.toml.lang</depends>`；注册 projectProvider /
+  moduleBuilderProvider / buildSystemId / commandProvider、TOML `cjpm.lock` fileType、
+  TOML completion/inspection、cjpm toml JSON Schema、dependency 三扩展点实现、run 三扩展点实现。
+- 补 `domain:toolchain`：移植 `command/commandLine.kt`（ToolchainCommandLine / toGeneralCommandLine /
+  runProcess 等，依赖 foundation 的 CjResult），并为其增加 `:modules:foundation` 依赖。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:domain:toolchain:compileKotlin` / `:modules:domain:package-manager:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+
