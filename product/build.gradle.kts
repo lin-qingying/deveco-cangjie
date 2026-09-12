@@ -123,6 +123,7 @@ dependencies {
     implementation(project(":modules:deveco-bridge"))
     implementation(project(":modules:ide:base"))
     implementation(project(":modules:ide:ux"))
+    implementation(project(":modules:ide:debugger-api"))
 
     runtimeOnly(cangjieFrontendRuntimeJars)
     runtimeOnly(libs.bundles.jackson)

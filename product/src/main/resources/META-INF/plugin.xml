@@ -75,6 +75,19 @@
             serviceInterface="org.cangnova.cangjie.toolchain.api.CjProjectSdkConfig"
             serviceImplementation="org.cangnova.cangjie.toolchain.impl.CjProjectSdkConfigImpl"/>
 
+        <!-- 调试器 API（deveco-debugger-api.xml，移植 intellij-ide ide/debugger-api）
+             注：原 descriptor 的 parentId="language.cangjie" 由 ide:project 的 CangJieConfigurable 提供，
+             该模块尚未移植，故先挂 groupId="language"；移植 ide:project 后恢复 parentId。 -->
+        <projectConfigurable
+            instance="org.cangnova.cangjie.debugger.configurable.DebuggerConfigurable"
+            groupId="language"
+            id="language.cangjie.debugger"
+            bundle="messages.DebuggerBundle"
+            key="debugger.configurable.title"/>
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.ide.debugger.CodeFragmentContextTuner"
+            serviceImplementation="org.cangnova.cangjie.ide.debugger.CangJieCodeFragmentContextTuner"/>
+
         <!-- 配色设置页与配色方案 -->
         <additionalTextAttributes scheme="Default" file="colorScheme/DefaultDevecoCangJie.xml"/>
         <additionalTextAttributes scheme="Darcula" file="colorScheme/DarculaDevecoCangJie.xml"/>

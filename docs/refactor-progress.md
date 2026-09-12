@@ -209,3 +209,21 @@
 | `:modules:ide:ux:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 调试器：建立 `modules/ide/debugger-api`
+
+**依据**：`../intellij-ide/modules/ide/debugger-api`（8 文件 / 1116 行）。`ide:run` 的依赖之一。
+
+**改动**：整体移植 `debugger/{DebuggerProvider,RunParameters,configurable/DebuggerConfigurable,
+toolchain/{CjDebuggerToolchainService,DebuggerIndexFetcher},util/File}` 与
+`ide/debugger/CodeFragmentContextTuner`（含 impl）；资源 `messages/DebuggerBundle*.properties`。
+依赖 foundation / domain:toolchain / domain:project-model / ide:base，`compileOnly` 上游 psi+common。
+`product/.../plugin.xml` 注册 `projectConfigurable`（暂挂 `groupId="language"`，原 `parentId="language.cangjie"`
+待 `ide:project` 移植后恢复）与 `CodeFragmentContextTuner` applicationService。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:ide:debugger-api:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+
