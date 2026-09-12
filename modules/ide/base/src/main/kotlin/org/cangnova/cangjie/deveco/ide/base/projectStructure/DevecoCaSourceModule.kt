@@ -24,23 +24,25 @@ import org.cangnova.cangjie.platform.TargetPlatform
  * 后续吸取 intellij-ide 的 CaSourceModuleKind 拆分。
  */
 class DevecoCaSourceModule(
-    project: Project,
+    private val intellijProject: Project,
     private val module: Module,
 ) : CaModuleBase(), CaSourceModule {
     override val name: String
         get() = module.name
 
+    // 注意：构造参数不能与 override 属性同名——`get() = project` 会解析为属性自身
+    // 导致无限递归 StackOverflowError（实机日志已现）。
     override val project: Project
-        get() = project
+        get() = intellijProject
 
     override val languageVersionSettings: LanguageVersionSettings
         get() = LanguageVersionSettingsImpl.DEFAULT
 
     override val psiRoots: List<PsiFileSystemItem>
-        get() = psiRootsByModule(project, module)
+        get() = psiRootsByModule(intellijProject, module)
 
     override val baseContentScope: GlobalSearchScope
-        get() = DevecoCaModuleContentScope(project, psiRoots.mapNotNull { it.virtualFile })
+        get() = DevecoCaModuleContentScope(intellijProject, psiRoots.mapNotNull { it.virtualFile })
 
     override val targetPlatform: TargetPlatform
         get() = CangJiePlatforms.defaultCangJiePlatform
