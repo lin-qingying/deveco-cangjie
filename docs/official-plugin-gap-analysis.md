@@ -57,12 +57,17 @@
 > `highlighter/CDocRenderer` 等渲染件 + `references/referenceUtil`），注册
 > `platform.backend.documentation.psiTargetProvider/targetProvider/inlineDocumentationProvider`；
 > 官方 documentationProvider ×2 中 Harmony 资源文档部分为宿主专属不实现。
-> 仍缺（复核结论，按「intellij-ide 未实现则不做」原则收敛）：**重命名/安全删除/移动、
+> 仍缺（复核结论，按「intellij-ide 未实现则不做」原则收敛）：**安全删除/移动、
 > 资源引用与跨语言（gotoDeclarationHandler 资源跳转）、层次视图（call/typeHierarchyProvider）、
 > 文件结构分组（fileStructureGroupRuleProvider）、surroundDescriptor/overrideMethod/词选择扩展**。
-> 复核：上游 intellij-ide 全模块无 RenameHandler/SafeDeleteProcessor/MoveFileHandler/refactoringSupport
+> 复核：上游 intellij-ide 全模块无 SafeDeleteProcessor/MoveFileHandler/refactoringSupport
 > （`ide/refactoring` 目录为空）、无 Hierarchy Provider、无用法分组规则、无 surround/override 实现；
 > 官方这些 EP 均为对宿主 `com.huawei.ace.*`/LSP 的客户端接线，非上游能力，故不做。
+> 已补（2026-09-12 晚，描述符覆盖审计发现）：**重命名支持其实存在于主仓库
+> `code-insight/refactoring` jar**（此前"上游无实现"结论只查了 intellij-ide，漏了主仓库 jar）——
+> 平铺 `cangjie-code-insight-refactoring.xml` 全部 8 条注册（namesValidator/refactoringSupport/
+> renameInputValidator/renamePsiElementProcessor ×5，Rename 不可编辑校验、重构支持、
+> 按元素类型的 Rename 处理器），重命名功能随包激活；安全删除/移动仍无实现不做。
 
 ### 3. project-mgmt（同步外围）
 - `syncProject`（tools-extension 也有两份）——项目级同步入口，deveco 仅实现了 pre/post/syncModule。
