@@ -190,6 +190,31 @@
         <projectService
             serviceImplementation="org.cangnova.cangjie.run.CangJieBuildSessionsQueueManager"/>
 
+        <!-- 遥测（telemetry.xml，移植 intellij-ide domain/telemetry） -->
+        <notificationGroup
+            id="Enable Telemetry"
+            displayType="STICKY_BALLOON"
+            bundle="messages.TelemetryBundle"
+            key="notification.group.title.enable.telemetry"/>
+        <notificationGroup
+            id="CangJie.Telemetry"
+            displayType="BALLOON"
+            bundle="messages.TelemetryBundle"
+            key="notification.group.cangjie.title"/>
+        <applicationConfigurable
+            parentId="tools"
+            key="settings.telemetry.display.name"
+            instance="org.cangnova.telemetry.ui.TelemetrySettingsPanel"
+            id="org.cangnova.telemetry.settings"
+            bundle="messages.TelemetryBundle"/>
+        <postStartupActivity implementation="org.cangnova.telemetry.TelemetryStartupActivity"/>
+        <applicationService serviceImplementation="org.cangnova.telemetry.TelemetrySettings"/>
+        <applicationService serviceImplementation="org.cangnova.telemetry.data.TelemetryDataCollector"/>
+        <applicationService serviceImplementation="org.cangnova.telemetry.sender.TelemetryDataSender"/>
+        <applicationService
+            serviceImplementation="org.cangnova.telemetry.impl.DefaultTelemetryService"
+            serviceInterface="org.cangnova.telemetry.api.TelemetryService"/>
+
         <!-- 工程集成（cangjie-project.xml，移植 intellij-ide ide/project） -->
         <treeStructureProvider
             implementation="org.cangnova.cangjie.ide.project.CjMacroCallFileTreeStructureProvider"/>
@@ -490,6 +515,18 @@
             class="org.cangnova.cangjie.project.listener.CjProjectConfigurationListener"
             topic="org.cangnova.cangjie.project.event.CjProjectListener"/>
     </projectListeners>
+
+    <!-- ===== 动作（telemetry.xml，移植 intellij-ide domain/telemetry） ===== -->
+    <actions>
+        <action id="org.cangnova.telemetry.TelemetrySettingsAction"
+                class="org.cangnova.telemetry.ui.TelemetrySettingsAction">
+            <add-to-group group-id="MainToolBar" anchor="last"/>
+        </action>
+        <action id="org.cangnova.telemetry.actions.SendImmediatelyTelemetryAction"
+                class="org.cangnova.telemetry.actions.SendImmediatelyTelemetryAction">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+        </action>
+    </actions>
 
     <!-- ===== 动作（cangjie-project.xml，移植 intellij-ide ide/project） ===== -->
     <actions>

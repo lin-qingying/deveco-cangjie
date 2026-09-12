@@ -119,6 +119,7 @@ val checkPluginRuntimeClasspath by tasks.registering {
 
 dependencies {
     implementation(project(":modules:foundation"))
+    implementation(project(":modules:domain:telemetry"))
     implementation(project(":modules:core"))
     implementation(project(":modules:deveco-bridge"))
     implementation(project(":modules:ide:base"))

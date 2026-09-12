@@ -291,3 +291,19 @@ toolchain/{CjDebuggerToolchainService,DebuggerIndexFetcher},util/File}` 与
 | `:modules:ide:base:compileKotlin` / `:modules:ide:project:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 遥测：建立 `modules/domain/telemetry`
+
+**依据**：`../intellij-ide/modules/domain/telemetry`（19 文件 / 1918 行，仅依赖 foundation），为
+`ide:debugger-proto` 的前置依赖。
+
+**改动**：整体移植（api / data / error / impl / performance / sender / ui / startupActivity）+ 消息资源；
+`product/.../plugin.xml` 注册两个 notificationGroup、`applicationConfigurable`（tools 下）、
+postStartupActivity、4 个 applicationService 与 2 个 action。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:domain:telemetry:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+
