@@ -267,3 +267,27 @@ toolchain/{CjDebuggerToolchainService,DebuggerIndexFetcher},util/File}` 与
 | `:modules:ide:run:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 工程集成：建立 `modules/ide/project`
+
+**依据**：`../intellij-ide/modules/ide/project`（58 文件 / 8167 行），依赖链
+`foundation → domain:{toolchain,project-model} → ide:{ux,run,base}`（均已移植）。
+
+**改动**：
+
+- 新建 `modules/ide/project`，整体移植：工程发现/同步（`project/{listener,service,wizard}`）、
+  工具窗与动作（`project/ui/*`）、SDK 下载（`ide/project/structure/download/*`）、
+  `CangJieConfigurable`（设置页组 `language.cangjie`）、宏文件 treeStructureProvider。
+- 补 `ide:base`：`task/AbstractForegroundTask`、`ide/base/analysis/builtins/BuiltinsDecompiledDocumentRefresher`
+  （`compileOnly` 增加上游 `:analysis:decompiled:decompiler-to-psi`）。
+- `product/.../plugin.xml` 注册 7 个扩展点、com.intellij 扩展（含 `language.cangjie` 设置组、
+  `CangJie Projects` 工具窗、registryKey、`CjProjectsService`）、`sdkDownload`、
+  `CjProjectConfigurationListener` 监听与 `CangJie.CjProject` 动作组；
+  恢复 DebuggerConfigurable 的 `parentId="language.cangjie"`。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:ide:base:compileKotlin` / `:modules:ide:project:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+
