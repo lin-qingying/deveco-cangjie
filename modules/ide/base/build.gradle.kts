@@ -53,6 +53,7 @@ val cangjieForIdeJars = files(
         ":analysis:analysis-api-cfir",
         ":analysis:analysis-api-standalone",
         ":analysis:low-level-api-cfir",
+        ":analysis:decompiled:decompiler-to-psi",
         ":analysis:cj-references",
     ).map(::cangjieJar)
 )
