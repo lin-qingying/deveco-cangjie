@@ -227,3 +227,19 @@ toolchain/{CjDebuggerToolchainService,DebuggerIndexFetcher},util/File}` 与
 | `:modules:ide:debugger-api:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 调试器：建立 `modules/ide/debugger-dap`
+
+**依据**：`../intellij-ide/modules/ide/debugger-dap`（43 文件 / 8306 行，依赖 `libs.lsp4j.debug`）。
+
+**改动**：整体移植 DAP 会话（`debugger/dap/**`：session、client、ui、breakpoint 等）与消息资源；
+依赖 foundation / domain:toolchain / domain:project-model / debugger-api / ide:base；
+`product/.../plugin.xml` 注册 `xdebugger.breakpointType`（`CangJieLineBreakpointType`）与
+`DebugSessionCoordinator` projectService。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:ide:debugger-dap:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+

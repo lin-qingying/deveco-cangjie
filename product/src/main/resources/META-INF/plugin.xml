@@ -88,6 +88,13 @@
             serviceInterface="org.cangnova.cangjie.ide.debugger.CodeFragmentContextTuner"
             serviceImplementation="org.cangnova.cangjie.ide.debugger.CangJieCodeFragmentContextTuner"/>
 
+        <!-- DAP 调试器（dapdebugger.xml，移植 intellij-ide ide/debugger-dap） -->
+        <xdebugger.breakpointType
+            implementation="org.cangnova.cangjie.debugger.dap.ui.CangJieLineBreakpointType"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.debugger.dap.session.DebugSessionCoordinator"
+            serviceImplementation="org.cangnova.cangjie.debugger.dap.session.DebugSessionCoordinator"/>
+
         <!-- 配色设置页与配色方案 -->
         <additionalTextAttributes scheme="Default" file="colorScheme/DefaultDevecoCangJie.xml"/>
         <additionalTextAttributes scheme="Darcula" file="colorScheme/DarculaDevecoCangJie.xml"/>

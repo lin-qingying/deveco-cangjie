@@ -124,6 +124,7 @@ dependencies {
     implementation(project(":modules:ide:base"))
     implementation(project(":modules:ide:ux"))
     implementation(project(":modules:ide:debugger-api"))
+    implementation(project(":modules:ide:debugger-dap"))
 
     runtimeOnly(cangjieFrontendRuntimeJars)
     runtimeOnly(libs.bundles.jackson)
