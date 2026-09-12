@@ -46,7 +46,10 @@
 > **已补（2026-09-12，本地路线）**：编辑辅助细节——typedHandler ×3（含 CDoc / raw string）、
 > backspaceHandlerDelegate ×3、quoteHandler、multiline-string enterHandler（源自上游 ide:base
 > `ide/editor` 包，注册见 plugin.xml「编辑器智能动作」块）。
-> 仍缺：**重命名/安全删除/移动、资源引用与跨语言、层次视图、文档悬浮、模板**。
+> 已补（2026-09-12，本地路线）：live templates——模板数据 `liveTemplates/cangjie.xml`（42 条，
+> ArkUI 组件 DSL 等）+ 5 个 TemplateContextType 适配到上游 PSI（`ide/template` 包），
+> contextId 与官方一致（Cangjie / Cangjie_COMPONENT / Cangjie_DIALOG / Cangjie_CLASS / Cangjie_CLASS_FIELD）。
+> 仍缺：**重命名/安全删除/移动、资源引用与跨语言、层次视图、文档悬浮**。
 > （文档悬浮依赖上游 CDoc 渲染子系统 + `-Xcontext-parameters` + psi mainReference 扩展，暂缓。）
 
 ### 3. project-mgmt（同步外围）

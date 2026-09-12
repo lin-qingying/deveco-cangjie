@@ -498,6 +498,17 @@ plugin.xml 新增「编辑器智能动作」扩展块；`ide:base` 补 `:modules
 
 **验证记录**：`:product:buildPlugin`（DevEco 副本平台）BUILD SUCCESSFUL。
 
+### 2026-09-12 · Live Templates（差距分析 lsp-client 模板缺口补齐）
+
+- 移植官方模板数据 `liveTemplates/cangjie.xml`（42 条：ArkUI 组件 DSL、Dialog 等）至 `ide:base` 资源；
+- `ide/template` 包：`CangJieTemplateContextType` 基类 + 5 个上下文（Generic/Class/Class field/
+  Component/Dialog），把官方对宿主 `TemplateContextUtils` 与 LSP PSI 的依赖适配为上游 PSI
+  （`CjFile` / `CjImportList` / `CjStringTemplateExpression`）；contextId 与官方一致。
+- plugin.xml 注册 `defaultLiveTemplates` + `liveTemplateContext` ×5。
+
+**验证**：`:product:buildPlugin` 成功；模板文件已进入 `deveco-cangjie.base.jar!/liveTemplates/cangjie.xml`；
+描述符校验通过（243 类引用 240 本地全命中）。
+
 ### 2026-09-12 · 冒烟：runIde 实机运行 DevEco Studio（首轮通过，附两项发现）
 
 `./gradlew :product:runIde`（GRADLE_USER_HOME=.gradle-home）在沙箱里启动了真 DevEco Studio

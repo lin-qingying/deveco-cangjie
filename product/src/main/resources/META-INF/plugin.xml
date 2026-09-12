@@ -208,6 +208,30 @@
 
     </extensions>
 
+    <!-- Live Templates（lsp-client 的模板数据 + 上下文，适配上游 PSI） -->
+    <extensions defaultExtensionNs="com.intellij">
+        <defaultLiveTemplates file="/liveTemplates/cangjie.xml"/>
+        <liveTemplateContext
+            implementation="org.cangnova.cangjie.ide.template.CangJieGenericTemplateContext"
+            contextId="Cangjie"/>
+        <liveTemplateContext
+            contextId="Cangjie_COMPONENT"
+            baseContextId="Cangjie"
+            implementation="org.cangnova.cangjie.ide.template.CangJieComponentTemplateContext"/>
+        <liveTemplateContext
+            contextId="Cangjie_DIALOG"
+            baseContextId="Cangjie"
+            implementation="org.cangnova.cangjie.ide.template.CangJieDialogTemplateContext"/>
+        <liveTemplateContext
+            contextId="Cangjie_CLASS"
+            baseContextId="Cangjie"
+            implementation="org.cangnova.cangjie.ide.template.CangJieClassTemplateContext"/>
+        <liveTemplateContext
+            contextId="Cangjie_CLASS_FIELD"
+            baseContextId="Cangjie"
+            implementation="org.cangnova.cangjie.ide.template.CangJieClassFieldTemplateContext"/>
+    </extensions>
+
     <!-- 编辑器智能动作（cangjie-editor.xml，移植 intellij-ide ide/editor） -->
     <extensions defaultExtensionNs="com.intellij">
         <typedHandler implementation="org.cangnova.cangjie.ide.editor.CangJieTypedHandler"/>
