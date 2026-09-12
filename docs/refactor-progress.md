@@ -464,3 +464,21 @@ interface）均能在打包 jar 中找到、自定义扩展点均已声明；平
 | 四模块测试（261 基线） | 38 测试 0 失败（按 test-results XML） |
 | `:modules:ide:base:test` 任务收尾 | ⚠️ 平台测试任务在 261 上收尾悬挂（>20min 无输出，已终止）；测试结果 XML 已全部产出，需后续排查 |
 
+### 2026-09-12 · 方案 B：DevEco 宿主副本落地，runIde 可直接打开 DevEco Studio
+
+- 复制 DevEco 安装（排除 sdk/ 6.9G、tools/ 967M，约 3.9G）到 `deveco/.host/devEco-studio/`（gitignore），
+  仅给**副本**的 `product-info.json` 顶层补 `"bundledPlugins": []`，原安装目录零改动。
+- `gradle.properties` 设 `devEcoHome=D:/code/intellij/cangjie/deveco/.host/devEco-studio`（默认宿主模式）。
+- 全部模块恢复条件式 `local(devEcoHome)`；`bundledPlugin(...)`（json/toml）在宿主模式改为
+  `compileOnly(fileTree(plugins/{json,toml}/lib, include("*.jar","modules/*.jar")))`
+  （DevEco 的插件类拆在 `lib/modules/*.jar`，直接 fileTree 只含 `*.jar` 会漏）。
+- **遗留坑**：被杀掉的历史运行遗留的 JVM 会把模块 jar 以内存映射方式占用，
+  `composedJar` 报 "请求的操作无法在使用用户映射区域打开的文件上执行" —— 清掉遗留 JVM 后重跑即可。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:product:buildPlugin`（DevEco 副本平台，261） | BUILD SUCCESSFUL（7m04s） |
+| `tools/check-plugin-descriptor.py` | 231 类引用 228 本地全命中、扩展点全声明 |
+

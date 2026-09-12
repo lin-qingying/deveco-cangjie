@@ -9,3 +9,6 @@ local.properties
 lib/
 # 本地 Gradle 缓存（GRADLE_USER_HOME 重定向，绕开 C 盘满）
 .gradle-home/
+
+# 本地 DevEco 宿主副本（.host/devEco-studio，product-info.json 已补丁）
+.host/

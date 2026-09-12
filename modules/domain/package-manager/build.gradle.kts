@@ -52,13 +52,27 @@ dependencies {
     testImplementation(kotlin("test"))
     testImplementation(cangjieForIdeJars)
 
+    if (devEcoHome.isPresent) {
+        // 宿主内置 JSON 插件，运行时由宿主提供。
+        compileOnly(fileTree(File(devEcoHome.get(), "plugins/json/lib")) { include("*.jar", "modules/*.jar") })
+    }
+    if (devEcoHome.isPresent) {
+        // 宿主内置 TOML 插件（TOML PSI），运行时由宿主提供。
+        compileOnly(fileTree(File(devEcoHome.get(), "plugins/toml/lib")) { include("*.jar", "modules/*.jar") })
+    }
     intellijPlatform {
-            // 平台统一使用 fallback 基线（DevEco 6.1 的 product-info.json 缺 bundledPlugins，
-            // 插件结构库冷缓存解析会失败）；宿主专属 jar 以 file 依赖接入（见各模块）。
+        if (devEcoHome.isPresent) {
+            // 宿主模式：使用本地 DevEco（.host 副本，product-info.json 已补 bundledPlugins）作为平台与运行宿主。
+            local(file(devEcoHome.get()))
+        } else {
             intellijIdea(syncPlatformVersion.get())
+        }
         testFramework(TestFrameworkType.Platform)
-        bundledPlugin("com.intellij.modules.json")
-        // TOML PSI（cjpm.toml / cjpm.lock）来自宿主内置 TOML 插件。
-        bundledPlugin("org.toml.lang")
+        // 宿主模式（.host 副本）的 bundledPlugins 清单为空，bundledPlugin() 解析不到，
+        // 改由 dependencies 对宿主 plugins/{json,toml} 的 compileOnly fileTree 提供。
+        if (!devEcoHome.isPresent) {
+            bundledPlugin("com.intellij.modules.json")
+            bundledPlugin("org.toml.lang")
+        }
     }
 }

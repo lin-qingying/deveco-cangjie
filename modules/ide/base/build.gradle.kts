@@ -71,13 +71,24 @@ dependencies {
     // schema 资源为 JSON 文档，单测用 Jackson 校验其结构（仅测试期依赖）。
     testImplementation(libs.bundles.jackson)
 
+    if (devEcoHome.isPresent) {
+        // 宿主内置 JSON 插件（提供 com.jetbrains.jsonSchema.* 与 JSON 语言 API），运行时由宿主提供。
+        compileOnly(fileTree(File(devEcoHome.get(), "plugins/json/lib")) { include("*.jar", "modules/*.jar") })
+    }
     intellijPlatform {
-            // 平台统一使用 fallback 基线（DevEco 6.1 的 product-info.json 缺 bundledPlugins，
-            // 插件结构库冷缓存解析会失败）；宿主专属 jar 以 file 依赖接入（见各模块）。
+        if (devEcoHome.isPresent) {
+            // 宿主模式：使用本地 DevEco（.host 副本，product-info.json 已补 bundledPlugins）作为平台与运行宿主。
+            local(file(devEcoHome.get()))
+        } else {
             intellijIdea(syncPlatformVersion.get())
+        }
         testFramework(TestFrameworkType.Platform)
         // 宿主 JSON 插件提供 JavaScript.JsonSchema.ProviderFactory 扩展点与 JsonSchema* API
         // （com.jetbrains.jsonSchema.*，位于 plugins/json）。宿主提供，不随本插件打包。
-        bundledPlugin("com.intellij.modules.json")
+        // 宿主模式（.host 副本）的 bundledPlugins 清单为空，bundledPlugin() 解析不到，
+        // 改由 dependencies 对宿主 plugins/json 的 compileOnly fileTree 提供。
+        if (!devEcoHome.isPresent) {
+            bundledPlugin("com.intellij.modules.json")
+        }
     }
 }

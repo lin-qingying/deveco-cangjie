@@ -46,9 +46,12 @@ dependencies {
     testImplementation(kotlin("test"))
 
     intellijPlatform {
-            // 平台统一使用 fallback 基线（DevEco 6.1 的 product-info.json 缺 bundledPlugins，
-            // 插件结构库冷缓存解析会失败）；宿主专属 jar 以 file 依赖接入（见各模块）。
+        if (devEcoHome.isPresent) {
+            // 宿主模式：使用本地 DevEco（.host 副本，product-info.json 已补 bundledPlugins）作为平台与运行宿主。
+            local(file(devEcoHome.get()))
+        } else {
             intellijIdea(syncPlatformVersion.get())
+        }
         testFramework(TestFrameworkType.Platform)
     }
 }
