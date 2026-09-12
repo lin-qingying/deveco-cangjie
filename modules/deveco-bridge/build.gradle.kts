@@ -36,16 +36,15 @@ dependencies {
     implementation(project(":modules:domain:toolchain"))
 
     if (devEcoHome.isPresent) {
-        // 宿主 ohos-project-model 内置插件 jar（sync EP 接口定义）。
-        implementation(fileTree(File(devEcoHome.get(), "plugins/openharmony/lib")) {
+        // 宿主内置插件 jar 仅参与编译；运行时由 DevEco 宿主提供，
+        // 若打进行内会与宿主自身副本冲突（重复类 / 重复扩展点声明）。
+        compileOnly(fileTree(File(devEcoHome.get(), "plugins/openharmony/lib")) {
             include("ohos-project-model-*.jar")
         })
-        // 宿主 hvigor-support 内置插件 jar（com.huawei.hvigor.api.*：filterFactory / extendEnvProvider 接口）。
-        implementation(fileTree(File(devEcoHome.get(), "plugins/hvigor-support/lib")) {
+        compileOnly(fileTree(File(devEcoHome.get(), "plugins/hvigor-support/lib")) {
             include("hvigor-support-*.jar")
         })
-        // 宿主编译构建扩展点接口（com.huawei.deveco.build.ohos.api.CompileBuildListener）。
-        implementation(fileTree(File(devEcoHome.get(), "plugins/openharmony/lib")) {
+        compileOnly(fileTree(File(devEcoHome.get(), "plugins/openharmony/lib")) {
             include("build-system-*.jar")
         })
     }

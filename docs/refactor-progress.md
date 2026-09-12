@@ -420,3 +420,25 @@ DevEco 6.1 的 `product-info.json` 缺少 `bundledPlugins` 字段，plugin-struc
 | `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（hostSync 对宿主 jar） | BUILD SUCCESSFUL |
 | `:product:buildPlugin -PdevEcoHome=…`（宿主模式全量打包） | **BUILD SUCCESSFUL**（此前必失败） |
 
+### 2026-09-12 · 校验：新增插件描述符完整性检查，修复两处产物缺陷
+
+**新增** `tools/check-plugin-descriptor.py`：解包 buildPlugin 产物，校验 plugin.xml 可解析、
+所有类引用（implementation/serviceImplementation/instance/class/factoryClass/serviceInterface/
+interface）均能在打包 jar 中找到、自定义扩展点均已声明；平台/宿主/LSP4IJ 等外部前缀按白名单跳过。
+
+**据其发现并修复两处会导致插件无法加载的缺陷**：
+
+1. `product/.../plugin.xml`：CJPM 运行扩展块 `<extensions>` 未闭合，导致其后全部
+   com.intellij 扩展被并进 `org.cangnova.cangjie.run` 命名空间（XML 仍 well-formed，
+   但 IDE 加载时报未知扩展点）。已补闭合并复核 11 个扩展块归属。
+2. `deveco-bridge` 的宿主内置插件 jar（ohos-project-model / hvigor-support / build-system）
+   误用 `implementation` 被打进插件 lib，与 DevEco 宿主自身副本冲突（重复类 / 重复扩展点声明）。
+   已改 `compileOnly`（运行时由宿主提供）。
+
+**验证记录**
+
+| 产物 | 检查结果 |
+| --- | --- |
+| 宿主模式 `-PdevEcoHome` zip | 231 个类引用 228 本地全命中、扩展点全部已声明、无宿主 jar 混入 |
+| fallback zip | 仅 7 个 hostSync 类缺失（该模式不编译 hostSync，属预期） |
+

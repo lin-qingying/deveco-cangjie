@@ -213,6 +213,9 @@
         <commandExecutor implementation="org.cangnova.cangjie.cjpm.run.CjpmCommandExecutor"/>
         <projectTaskRunner implementation="org.cangnova.cangjie.cjpm.run.CjpmProjectTaskRunner"/>
         <buildOutputParser implementation="org.cangnova.cangjie.cjpm.build.CjpmBuildOutputParser"/>
+    </extensions>
+
+    <extensions defaultExtensionNs="com.intellij">
 
         <!-- Proto 调试器（protodebugger.xml，移植 intellij-ide ide/debugger-proto） -->
 
