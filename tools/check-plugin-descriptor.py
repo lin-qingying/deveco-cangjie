@@ -138,6 +138,20 @@ def main() -> int:
     }
     undeclared = set()
     mismatched = set()
+    # 服务重复注册检测：同一 serviceInterface（含无接口时按 serviceImplementation）
+    # 在主描述符中只能注册一次，否则运行期 InstanceAlreadyRegistered 且后注册者失效。
+    svc_registrations: dict[str, list[str]] = {}
+    for ext in root.findall("extensions"):
+        for child in ext:
+            if child.tag not in ("applicationService", "projectService"):
+                continue
+            key = child.get("serviceInterface") or child.get("serviceImplementation")
+            if key:
+                svc_registrations.setdefault(key, []).append(
+                    child.get("serviceImplementation") or "")
+    duplicated_services = {
+        k: v for k, v in svc_registrations.items() if len(v) > 1
+    }
     # 先扫一遍：落在非白名单命名空间且解析到已声明 EP 的条目（合法注册）的裸名集合。
     # 用于区分「平台同名 EP 的合法注册」（如 com.intellij.projectTaskRunner 与
     # org.cangnova.cangjie.run.projectTaskRunner 同名）与真正的命名空间错位。
@@ -179,7 +193,13 @@ def main() -> int:
         print(f"[FAIL] {len(mismatched)} 个自定义 EP 命名空间错位（会被宿主静默丢弃）：")
         for qn in sorted(mismatched):
             print(f"      - {qn}")
-    if not missing_local and not undeclared and not mismatched:
+    if duplicated_services:
+        print(f"[FAIL] {len(duplicated_services)} 个服务接口重复注册（运行期 InstanceAlreadyRegistered）：")
+        for iface, impls in sorted(duplicated_services.items()):
+            print(f"      - {iface}")
+            for impl in impls:
+                print(f"          -> {impl}")
+    if not missing_local and not undeclared and not mismatched and not duplicated_services:
         print("[OK] 描述符完整性检查通过")
         return 0
     return 1

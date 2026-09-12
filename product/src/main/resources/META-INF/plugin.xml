@@ -345,17 +345,14 @@
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.decompiled.CaDecompiledBinaryIndex"
             serviceImplementation="org.cangnova.cangjie.analysis.decompiled.DecompiledBinaryIndexImpl"/>
-        <!-- 工程结构（cangjie-project-structure.xml） -->
+        <!-- 工程结构（cangjie-project-structure.xml）。
+             注意：CangJieProjectStructureProvider / CaModuleProvider 已由 deveco 自研
+             DevecoCa* 实现在「deveco-analysis-entry」块注册，此处不得重复
+             （同接口二次注册会抛 InstanceAlreadyRegistered 并使后注册者失效）。 -->
         <projectService
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeProjectStructureProviderCache"/>
         <projectService
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeProjectStructureState"/>
-        <projectService
-            serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CangJieProjectStructureProvider"
-            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeProjectStructureProvider"/>
-        <projectService
-            serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CaModuleProvider"
-            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeModuleProvider"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CangJieModuleDependentsProvider"
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.CaIdeModuleDependentsProvider"/>
@@ -365,22 +362,9 @@
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.modification.CaSessionInvalidationService"
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeSessionInvalidationService"/>
-        <!-- 声明/包解析平台（cangjie-analysis-entry.xml） -->
-        <projectService
-            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderFactory"
-            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdeDeclarationProviderFactory"/>
-        <projectService
-            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderMerger"
-            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdeDeclarationProviderMerger"/>
-        <projectService
-            serviceInterface="org.cangnova.cangjie.analysis.api.platform.packages.CangJiePackageProviderFactory"
-            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdePackageProviderFactory"/>
-        <projectService
-            serviceInterface="org.cangnova.cangjie.analysis.api.platform.packages.CangJiePackageProviderMerger"
-            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdePackageProviderMerger"/>
-        <projectService
-            serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieAnnotationsResolverFactory"
-            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdeAnnotationsResolverFactory"/>
+        <!-- 声明/包解析平台（cangjie-analysis-entry.xml）：
+             DeclarationProviderFactory/Merger、PackageProviderFactory/Merger、
+             AnnotationsResolverFactory 同样已由 DevecoCa* 自研实现注册，此处不重复 -->
         <registryKey
             key="cangjie.analysis.treeChangePreprocessor.fileProcessingLimit"
             description="The maximum number of files that the tree change preprocessor will process in a single write action before publishing a global modification event."
