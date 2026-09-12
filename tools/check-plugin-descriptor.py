@@ -127,13 +127,41 @@ def main() -> int:
         for ep in ep_block
         if ep.get("name") and not ep.get("qualifiedName")
     }
+    # 本描述符声明的自定义 EP 裸名（用于命名空间错位检测）。
+    # 注意：扁平化描述符中 EP 可能只写 qualifiedName（无 name 属性），
+    # 需从 qualifiedName 末段提取。
+    declared_bare_names = {
+        (ep.get("qualifiedName") or f"{root.get('id', '')}.{ep.get('name')}").rsplit(".", 1)[-1]
+        for ep_block in root.findall("extensionPoints")
+        for ep in ep_block
+        if ep.get("name") or ep.get("qualifiedName")
+    }
     undeclared = set()
+    mismatched = set()
+    # 先扫一遍：落在非白名单命名空间且解析到已声明 EP 的条目（合法注册）的裸名集合。
+    # 用于区分「平台同名 EP 的合法注册」（如 com.intellij.projectTaskRunner 与
+    # org.cangnova.cangjie.run.projectTaskRunner 同名）与真正的命名空间错位。
+    legit_bare_names = set()
+    for ext in root.findall("extensions"):
+        ns = ext.get("defaultExtensionNs", "com.intellij")
+        if ns.startswith(EP_WHITELIST_PREFIXES):
+            continue
+        for child in ext:
+            name = child.get("name") or child.tag
+            if f"{ns}.{name}" in declared_eps:
+                legit_bare_names.add(name.rsplit(".", 1)[-1])
     for ext in root.findall("extensions"):
         ns = ext.get("defaultExtensionNs", "com.intellij")
         for child in ext:
             name = child.get("name") or child.tag
             qn = f"{ns}.{name}"
             if qn.startswith(EP_WHITELIST_PREFIXES):
+                # 命名空间错位：条目名与本描述符声明的自定义 EP 名相同、
+                # 却落在白名单命名空间（如 com.intellij），且全描述符中不存在
+                # 其在正确命名空间的合法孪生注册——宿主会静默丢弃该条目。
+                if (name.rsplit(".", 1)[-1] in declared_bare_names
+                        and name.rsplit(".", 1)[-1] not in legit_bare_names):
+                    mismatched.add(qn)
                 continue
             if qn not in declared_eps:
                 undeclared.add(qn)
@@ -147,7 +175,11 @@ def main() -> int:
         print(f"[FAIL] {len(undeclared)} 个扩展点未声明：")
         for qn in sorted(undeclared):
             print(f"      - {qn}")
-    if not missing_local and not undeclared:
+    if mismatched:
+        print(f"[FAIL] {len(mismatched)} 个自定义 EP 命名空间错位（会被宿主静默丢弃）：")
+        for qn in sorted(mismatched):
+            print(f"      - {qn}")
+    if not missing_local and not undeclared and not mismatched:
         print("[OK] 描述符完整性检查通过")
         return 0
     return 1

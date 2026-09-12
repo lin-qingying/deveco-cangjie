@@ -280,6 +280,14 @@
         <buildOutputParser implementation="org.cangnova.cangjie.cjpm.build.CjpmBuildOutputParser"/>
     </extensions>
 
+    <!-- CJPM 项目提供者（cjpm.xml 的 project 命名空间注册；此前误并入 com.intellij 块，
+         被宿主当未知 EP 静默丢弃，导致 CjProjectsServiceImpl 报 CJProjectProvider not found） -->
+    <extensions defaultExtensionNs="org.cangnova.cangjie.project">
+        <projectProvider implementation="org.cangnova.cangjie.cjpm.project.CjpmProjectProvider"/>
+        <moduleBuilderProvider implementation="org.cangnova.cangjie.cjpm.wizard.CjpmModuleBuilderProvider"/>
+        <buildSystemId implementation="org.cangnova.cangjie.cjpm.project.CjpmBuildSystemId"/>
+    </extensions>
+
     <extensions defaultExtensionNs="com.intellij">
 
         <!-- Proto 调试器（protodebugger.xml，移植 intellij-ide ide/debugger-proto） -->
@@ -568,10 +576,10 @@
             bundle="messages.CangJieBundle"
             key="CangJie.languageServer.astanalyzer"/>
 
-        <!-- CJPM（cjpm.xml，移植 intellij-ide domain/package-manager） -->
-        <projectProvider implementation="org.cangnova.cangjie.cjpm.project.CjpmProjectProvider"/>
-        <moduleBuilderProvider implementation="org.cangnova.cangjie.cjpm.wizard.CjpmModuleBuilderProvider"/>
-        <buildSystemId implementation="org.cangnova.cangjie.cjpm.project.CjpmBuildSystemId"/>
+        <!-- CJPM（cjpm.xml，移植 intellij-ide domain/package-manager）。
+             projectProvider / moduleBuilderProvider / buildSystemId 属
+             org.cangnova.cangjie.project 命名空间，已移至独立 extensions 块，
+             不可混入本 com.intellij 块（会被宿主当未知 EP 静默丢弃）。 -->
         <fileType name="TOML" language="TOML" fileNames="cjpm.lock"/>
         <completion.contributor
             language="TOML"
