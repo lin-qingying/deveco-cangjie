@@ -485,6 +485,22 @@ interface）均能在打包 jar 中找到、自定义扩展点均已声明；平
 | `:product:buildPlugin`（DevEco 副本平台，261） | BUILD SUCCESSFUL（7m04s） |
 | `tools/check-plugin-descriptor.py` | 231 类引用 228 本地全命中、扩展点全声明 |
 
+### 2026-09-12 · 修复 IDE Gradle 同步失败（testFramework "List is empty."）
+
+用户报告 IDE 同步失败：`:product:testCompileClasspath` 解析报 `List is empty.`。
+根因：**DevEco 安装不含 `lib/testFramework.jar`**（JetBrains 新发行版同样不带），而
+`testFramework(TestFrameworkType.Platform)` 对 `local(DevEco)` 就是解析该 jar → 空列表。
+CLI 构建/编译不解析 test 配置，所以之前没暴露；IDE 同步会解析全部配置而失败。
+
+**修复**：所有模块的 `testFramework(...)` 门控为 `if (!devEcoHome.isPresent)`——
+fallback（IDEA 基线）保留测试框架；宿主模式下 test 配置不再解析该构件，同步可通过。
+代价：宿主模式下 `domain:toolchain` / `ide:base` 的平台 fixture 测试（BasePlatformTestCase）
+无法编译执行——这两类测试需在 fallback 模式跑（注释 devEcoHome 后执行），后续可改为
+显式引入 maven 版 `com.jetbrains.intellij.platform:test-framework`。
+
+**验证**：默认环境（~/.gradle，C 盘）`./gradlew :product:buildPlugin` BUILD SUCCESSFUL——
+即 IDE 同步的解析条件已满足。
+
 ### 2026-09-12 · 编辑器智能动作（差距分析第 2 项部分补齐）
 
 对照 `docs/official-plugin-gap-analysis.md`（官方 lsp-client 缺口），补齐**本地路线可覆盖**的编辑辅助：

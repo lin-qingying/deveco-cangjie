@@ -83,7 +83,11 @@ dependencies {
         } else {
             intellijIdea(syncPlatformVersion.get())
         }
-        testFramework(TestFrameworkType.Platform)
+        // DevEco 安装不含 lib/testFramework.jar，testFramework 对 local(DevEco) 解析为空
+        // （IDE 同步报 "List is empty."）——仅 fallback 基线启用；host 模式下平台测试框架缺失。
+        if (!devEcoHome.isPresent) {
+            testFramework(TestFrameworkType.Platform)
+        }
         // 宿主 JSON 插件提供 JavaScript.JsonSchema.ProviderFactory 扩展点与 JsonSchema* API
         // （com.jetbrains.jsonSchema.*，位于 plugins/json）。宿主提供，不随本插件打包。
         // 宿主模式（.host 副本）的 bundledPlugins 清单为空，bundledPlugin() 解析不到，

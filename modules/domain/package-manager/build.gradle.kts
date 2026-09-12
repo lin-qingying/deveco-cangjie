@@ -67,7 +67,11 @@ dependencies {
         } else {
             intellijIdea(syncPlatformVersion.get())
         }
-        testFramework(TestFrameworkType.Platform)
+        // DevEco 安装不含 lib/testFramework.jar，testFramework 对 local(DevEco) 解析为空
+        // （IDE 同步报 "List is empty."）——仅 fallback 基线启用；host 模式下平台测试框架缺失。
+        if (!devEcoHome.isPresent) {
+            testFramework(TestFrameworkType.Platform)
+        }
         // 宿主模式（.host 副本）的 bundledPlugins 清单为空，bundledPlugin() 解析不到，
         // 改由 dependencies 对宿主 plugins/{json,toml} 的 compileOnly fileTree 提供。
         if (!devEcoHome.isPresent) {

@@ -54,6 +54,10 @@ dependencies {
         } else {
             intellijIdea(syncPlatformVersion.get())
         }
-        testFramework(TestFrameworkType.Platform)
+        // DevEco 安装不含 lib/testFramework.jar，testFramework 对 local(DevEco) 解析为空
+        // （IDE 同步报 "List is empty."）——仅 fallback 基线启用；host 模式下平台测试框架缺失。
+        if (!devEcoHome.isPresent) {
+            testFramework(TestFrameworkType.Platform)
+        }
     }
 }
