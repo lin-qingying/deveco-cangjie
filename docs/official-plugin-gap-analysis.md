@@ -49,7 +49,9 @@
 > 已补（2026-09-12，本地路线）：live templates——模板数据 `liveTemplates/cangjie.xml`（42 条，
 > ArkUI 组件 DSL 等）+ 5 个 TemplateContextType 适配到上游 PSI（`ide/template` 包），
 > contextId 与官方一致（Cangjie / Cangjie_COMPONENT / Cangjie_DIALOG / Cangjie_CLASS / Cangjie_CLASS_FIELD）。
-> 仍缺：**重命名/安全删除/移动、资源引用与跨语言、层次视图、文档悬浮**。
+> 已补（同日第二批）：breadcrumbsInfoProvider、elementDescriptionProvider
+> （`deveco/ide/breadcrumbs` 与 `deveco/ide/description` 包，适配上游 PSI）。
+> 仍缺：**重命名/安全删除/移动、资源引用与跨语言、层次视图、文档悬浮、usageTypeProvider、文件结构分组**。
 > （文档悬浮依赖上游 CDoc 渲染子系统 + `-Xcontext-parameters` + psi mainReference 扩展，暂缓。）
 
 ### 3. project-mgmt（同步外围）

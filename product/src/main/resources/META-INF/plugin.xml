@@ -208,6 +208,15 @@
 
     </extensions>
 
+    <!-- 面包屑 / 元素描述（对标官方 lsp-client 的 breadcrumbsInfoProvider 与 elementDescriptionProvider，
+         PSI 换用上游 cangjie-frontend） -->
+    <extensions defaultExtensionNs="com.intellij">
+        <breadcrumbsInfoProvider
+            implementation="org.cangnova.cangjie.deveco.ide.breadcrumbs.DevecoCangJieBreadcrumbsProvider"/>
+        <elementDescriptionProvider
+            implementation="org.cangnova.cangjie.deveco.ide.description.DevecoCangJieElementDescriptionProvider"/>
+    </extensions>
+
     <!-- Live Templates（lsp-client 的模板数据 + 上下文，适配上游 PSI） -->
     <extensions defaultExtensionNs="com.intellij">
         <defaultLiveTemplates file="/liveTemplates/cangjie.xml"/>
