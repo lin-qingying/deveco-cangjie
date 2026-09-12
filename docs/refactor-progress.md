@@ -621,3 +621,34 @@ test 留待联网 fallback 或 CI。
 zip 内 `cangjie-deveco/lib/templates/` 302 条目 ✓；bridge jar 含 6 模板类 ✓；
 plugin.xml 含 templateProvider + renderInitTemplate ×6 ✓；描述符校验通过（83 jar、
 16659 类、引用 256：外部 3、本地 253）✓。实机向导效果待安装到 DevEco 验证。
+
+### 2026-09-13 · 仓颉工程同步失败排查（环境链，非插件缺陷）
+
+用户实测「工程仍然同步失败」，逐层定位（全部以实机证据为准）：
+
+1. **tools 缺失**：`.host/devEco-studio` 精简副本无 `tools/`（node/hvigor/ohpm）→ 宿主
+   `HvigorConfig.getConfiguredNodePath` 报 "No executable node.js file is found"。
+   补齐：robocopy 完整拷贝真实安装 `tools/`（28197 文件与源一致，node v24.14.1 可用）。
+2. **sdk 缺失**：`DEVECO_SDK_HOME` 指向 `<IDE>/sdk`，副本无该目录 → hvigor 报
+   "Invalid value of 'DEVECO_SDK_HOME'"。补齐：junction 到真实安装 `sdk/`（6.9G，零拷贝）。
+3. **cangjie hvigor 插件缺失**：hvigor-ohos-plugin 的 `cangjie-register.js` 动态
+   `require("@ohos/cangjie-build-support")` 注册 `cangjieOptions` schema，缺包时静默失败 →
+   build-profile.json5 校验报 "property name must be valid"。
+   该包未发布在华为 npm 源（404），已**从上游镜像 build-support 源码构建 5.1.3** 并安装到
+   `<IDE>/tools/hvigor/hvigor-ohos-plugin/node_modules/@ohos/`；构建产物留存于
+   `.host/cangjie-build-support-5.1.3/`。详见 `docs/build-cangjie-build-support.md`。
+4. **SDK 组件版本不匹配（未解决，环境侧）**：hvigor 按工程 compileSdkVersion 申请
+   `cangjie:26`，要求 SDK 目录存在带 `oh-uni-package.json` 的 cangjie 组件；本机仅有
+   `~/.cangjie-sdk/5.0/cangjie`（apiVersion 15，DevEco 5.0 时代）→ 报
+   "Unable to find the following components: cangjie:26"。需经 DevEco SDK Manager / 官方
+   插件安装匹配版本的仓颉 SDK 组件。
+   - 附带发现：cangjie SDK 定位优先级（HarmonyOS 分支）
+     `CANGJIE_COMPATIBLE_SDK_PATH` → `CANGJIE_HARMONY_SDK_PATH` → `DEVECO_CANGJIE_PATH`
+     → `DEVECO_CANGJIE_HOME` → `DEVECO_CANGJIE_SDK_PATH`（自定义）→
+     `%USERPROFILE%/.cangjie-sdk/<IDE 版本>/cangjie`；且 hvigor daemon 会缓存环境，
+     改环境变量后必须 `--stop-daemon`。
+
+**产出**：`tools/setup-host-cangjie-sync-env.ps1`（一键补齐 tools/sdk/cangjie-build-support）、
+`docs/build-cangjie-build-support.md`（构建与验证说明）。
+**插件侧待办**：随插件分发/安装 `@ohos/cangjie-build-support`；实现 hvigor 环境注入
+（DEVECO_CANGJIE_HOME 等，对应官方 `CangjieBuildEnvImpl`）与 SDK 组件管理对接。
