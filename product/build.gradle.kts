@@ -125,6 +125,7 @@ dependencies {
     implementation(project(":modules:deveco-bridge"))
     implementation(project(":modules:ide:base"))
     implementation(project(":modules:ide:macro"))
+    implementation(project(":modules:ide:lsp"))
     implementation(project(":modules:ide:ux"))
     implementation(project(":modules:ide:debugger-api"))
     implementation(project(":modules:ide:debugger-dap"))

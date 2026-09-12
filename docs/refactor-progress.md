@@ -375,3 +375,24 @@ postStartupActivity、4 个 applicationService 与 2 个 action。
 | `:modules:ide:macro:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · LSP：建立 `modules/ide/lsp`（可选 LSP4IJ 客户端壳）
+
+**依据**：`../intellij-ide/modules/ide/lsp`（14 文件 / 2749 行，基于 LSP4IJ 0.19.2）。
+架构定位：仅承载外部服务对接，非语义主链路（语义走 Analysis API + CFIR）。
+
+**改动**：
+
+- 整体移植：`lsp4ij/*`（semanticTokens colors、sync 监听、run/debug 命令动作）与
+  `configurable/{CangJieLanguageServer,CangJieLsp,CangJieAstAnalyzer}Configurable`。
+- 补 `ide:base`：`highlighter/CangJieHighlightingColors` typealias 桥（历史包名 →
+  上游 `codeinsight.highlighting` 制品的新包名，与上游 ide:base 一致）。
+- `product/.../plugin.xml`：注册 3 个 LSP 设置页、psiStructureViewFactory / parameterInfo、
+  LSP4IJ 的 semanticTokensColorsProvider + languageMapping、同步监听与 2 个动作。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:ide:lsp:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+

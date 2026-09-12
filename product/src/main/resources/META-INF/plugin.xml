@@ -471,6 +471,35 @@
 
     
 
+        <!-- 可选 LSP 客户端壳（lsp4ij.xml / ide.lsp.xml，移植 intellij-ide ide/lsp） -->
+        <lang.psiStructureViewFactory
+            language="CangJie"
+            implementationClass="com.redhat.devtools.lsp4ij.features.documentSymbol.LSPDocumentSymbolStructureViewFactory"/>
+        <codeInsight.parameterInfo
+            language="CangJie"
+            implementationClass="com.redhat.devtools.lsp4ij.features.signatureHelp.LSPParameterInfoHandler"/>
+        <projectConfigurable
+            instance="org.cangnova.cangjie.configurable.CangJieLanguageServerConfigurable"
+            parentId="language.cangjie"
+            groupId="language.cangjie"
+            id="language.cangjie.languageServer"
+            bundle="messages.CangJieBundle"
+            key="CangJie.languageServer"/>
+        <projectConfigurable
+            instance="org.cangnova.cangjie.configurable.CangJieLspConfigurable"
+            parentId="language.cangjie.languageServer"
+            groupId="language.cangjie"
+            id="language.cangjie.languageServer.lsp"
+            bundle="messages.CangJieBundle"
+            key="CangJie.languageServer.lsp"/>
+        <projectConfigurable
+            instance="org.cangnova.cangjie.configurable.CangJieAstAnalyzerConfigurable"
+            parentId="language.cangjie.languageServer"
+            groupId="language.cangjie"
+            id="language.cangjie.languageServer.astanalyzer"
+            bundle="messages.CangJieBundle"
+            key="CangJie.languageServer.astanalyzer"/>
+
         <!-- CJPM（cjpm.xml，移植 intellij-ide domain/package-manager） -->
         <projectProvider implementation="org.cangnova.cangjie.cjpm.project.CjpmProjectProvider"/>
         <moduleBuilderProvider implementation="org.cangnova.cangjie.cjpm.wizard.CjpmModuleBuilderProvider"/>
@@ -717,6 +746,14 @@
         <repositoryProvider implementation="org.cangnova.cangjie.cjpm.dependency.CjpmRepositoryProvider"/>
     </extensions>
 
+    <!-- LSP4IJ 扩展（lsp4ij.xml） -->
+    <extensions defaultExtensionNs="com.redhat.devtools.lsp4ij">
+        <semanticTokensColorsProvider
+            serverId="CangJie"
+            class="org.cangnova.cangjie.lsp4ij.CangJieSemanticTokensColorsProvider"/>
+        <languageMapping language="CangJie" serverId="CangJie" languageId="Cangjie"/>
+    </extensions>
+
     <extensions defaultExtensionNs="com.huawei.deveco.hvigor">
         <extendEnvProvider
             implementation="org.cangnova.cangjie.deveco.bridge.hvigor.DevEcoCangjieBuildEnvProvider"/>
@@ -766,6 +803,10 @@
         <listener
             class="org.cangnova.cangjie.project.listener.CjProjectConfigurationListener"
             topic="org.cangnova.cangjie.project.event.CjProjectListener"/>
+        <!-- LSP：项目同步后重启服务器（lsp4ij.xml） -->
+        <listener
+            class="org.cangnova.cangjie.lsp4ij.CjProjectSyncListener"
+            topic="org.cangnova.cangjie.project.event.CjProjectListener"/>
         <!-- 宏管线监听（cangjie-macro.xml） -->
         <listener class="org.cangnova.cangjie.macro.pipeline.MacroPipelineProjectSyncListener"
                   topic="org.cangnova.cangjie.project.event.CjProjectListener"/>
@@ -784,6 +825,10 @@
                 class="org.cangnova.telemetry.actions.SendImmediatelyTelemetryAction">
             <add-to-group group-id="ToolsMenu" anchor="last"/>
         </action>
+
+        <!-- LSP 动作（lsp4ij.xml） -->
+        <action class="org.cangnova.cangjie.lsp4ij.CangJieDebugLSPCommandAction" id="cangjie.test.debug"/>
+        <action class="org.cangnova.cangjie.lsp4ij.CangJieRunLSPCommandAction" id="cangjie.test.run"/>
         <!-- 内存视图导航 Action -->
         <action id="CangJie.Debug.Proto.MemoryView.GoToAddress"
                 class="org.cangnova.cangjie.debugger.protobuf.memory.actions.GoToAddressAction"
