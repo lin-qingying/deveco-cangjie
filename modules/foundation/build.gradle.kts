@@ -50,6 +50,11 @@ dependencies {
     implementation(kotlin("stdlib"))
     // ImmutableMap 等使用 vavr 容器（对齐 intellij-ide foundation 的依赖）。
     implementation(libs.vavr)
+    // namedpipe：okio 读写 + kotlin-logging；JNA（Windows 命名管道）由宿主 lib 提供，编译期仅声明。
+    implementation(libs.okio)
+    implementation("io.github.oshai:kotlin-logging-jvm:6.0.9")
+    compileOnly("net.java.dev.jna:jna:5.14.0")
+    compileOnly("net.java.dev.jna:jna-platform:5.14.0")
 
     compileOnly(cangjieForIdeJars)
 
