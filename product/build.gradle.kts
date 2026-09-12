@@ -143,11 +143,9 @@ dependencies {
     runtimeOnly(libs.okio)
 
     intellijPlatform {
-        if (devEcoHome.isPresent) {
-            local(file(devEcoHome.get()))
-        } else {
+            // 平台统一使用 fallback 基线（DevEco 6.1 的 product-info.json 缺 bundledPlugins，
+            // 插件结构库冷缓存解析会失败）；宿主专属 jar 以 file 依赖接入（见各模块）。
             intellijIdea(syncPlatformVersion.get())
-        }
         testFramework(TestFrameworkType.Platform)
     }
 }
@@ -166,15 +164,16 @@ intellijPlatform {
 }
 
 tasks {
-    // DevEco 扩展点依赖真实 DevEco 宿主；fallback IDEA 只用于产物构建，不生成 searchable options。
+    // 平台统一使用 fallback 基线（见上方 intellijPlatform 配置说明），
+    // searchable options 需要真实宿主 IDE 才能生成，这里保持关闭。
     named("buildSearchableOptions") {
-        enabled = devEcoHome.isPresent
+        enabled = false
     }
     named("prepareJarSearchableOptions") {
-        enabled = devEcoHome.isPresent
+        enabled = false
     }
     named("jarSearchableOptions") {
-        enabled = devEcoHome.isPresent
+        enabled = false
     }
 
     buildPlugin {
@@ -183,14 +182,9 @@ tasks {
         archiveBaseName.set("cangjie-deveco")
     }
 
+    // runIde 跑在 fallback 基线沙箱里：语言壳 / 宏 / 运行配置可验证，
+    // DevEco 宿主专属扩展点（com.huawei.*）在该沙箱不可用，实机验证仍需安装到 DevEco。
     runIde {
-        if (!devEcoHome.isPresent) {
-            enabled = false
-        }
-        doFirst {
-            if (!devEcoHome.isPresent) {
-                throw GradleException("runIde 需要先配置 DEVECO_HOME 或 gradle.properties 中的 devEcoHome。")
-            }
-        }
+        enabled = true
     }
 }

@@ -396,3 +396,27 @@ postStartupActivity、4 个 applicationService 与 2 个 action。
 | `:modules:ide:lsp:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 构建：统一平台基线，解除 DevEco 宿主构建阻塞
+
+**问题**：`intellijPlatform { local(DevEco) }` 在 IDE 描述符缓存冷启动时必然失败 ——
+DevEco 6.1 的 `product-info.json` 缺少 `bundledPlugins` 字段，plugin-structure 解析抛
+`NullPointerException: parameter bundledPlugins is null`（此前能编通只是缓存仍热，干净环境不可复现）。
+
+**方案（不触碰 DevEco 安装目录，只改 deveco/）**：
+
+- 所有模块的平台统一使用 fallback 基线 `intellijIdea(devecoSyncPlatformVersion)`，
+  不再用 `devEcoHome` 切换 `local(DevEco)`；
+- 宿主专属能力仍以 **file 依赖**接入：`deveco-bridge` 的 hostSync 源集继续按 `devEcoHome`
+  注入 `plugins/openharmony/lib/{ohos-project-model,build-system}-*.jar`、
+  `plugins/hvigor-support/lib/hvigor-support-*.jar`；
+- `searchableOptions` 任务恒关（其依赖真实宿主 IDE）；`runIde` 恒开（跑在 fallback 沙箱，
+  可验证语言壳/宏/运行配置，宿主 EP 不可用）。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:product:buildPlugin`（离线，fallback 基线） | BUILD SUCCESSFUL |
+| `:modules:deveco-bridge:compileKotlin -PdevEcoHome=…`（hostSync 对宿主 jar） | BUILD SUCCESSFUL |
+| `:product:buildPlugin -PdevEcoHome=…`（宿主模式全量打包） | **BUILD SUCCESSFUL**（此前必失败） |
+

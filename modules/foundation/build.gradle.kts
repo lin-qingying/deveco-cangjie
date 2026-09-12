@@ -62,11 +62,9 @@ dependencies {
     testImplementation(cangjieForIdeJars)
 
     intellijPlatform {
-        if (devEcoHome.isPresent) {
-            local(file(devEcoHome.get()))
-        } else {
+            // 平台统一使用 fallback 基线（DevEco 6.1 的 product-info.json 缺 bundledPlugins，
+            // 插件结构库冷缓存解析会失败）；宿主专属 jar 以 file 依赖接入（见各模块）。
             intellijIdea(syncPlatformVersion.get())
-        }
         testFramework(TestFrameworkType.Platform)
         // utils/jsonSchema/SimpleJsonSchemaFileProvider 使用宿主 JSON 插件 API。
         bundledPlugin("com.intellij.modules.json")
