@@ -2,18 +2,21 @@
 
 > 记录 [migration-plan.md](migration-plan.md) 各阶段的落地情况。以代码事实为准，只记"已完成/在办/遗留"，不重复设计细节。
 
-## 阶段状态
+## 阶段状态（2026-09-12 与 migration-plan.md 对账）
 
-| 阶段 | 状态 | 已落地 | 遗留 |
+| 阶段 | 状态 | 已落地 | 遗留（完成标准差距） |
 | --- | --- | --- | --- |
-| 0 准备 | 完成 | 官方插件只读镜像（`external/`，不入库）、构建基线（DevEco 6.1 / 243） | — |
-| 1 去官方化脚手架 | 完成 | 移除 7 个官方 jar 依赖；插件 ID 改为 `org.cangnova.cangjie.deveco`；废弃官方运行时 `xi:include` 全量重注册；三道产物校验任务 | — |
-| 2 语言壳与语义链路 | 完成 | 文件类型 / parser / 语法高亮 / 配色页 / 注释器 / 折叠 / 括号匹配；Analysis API provider 工厂、CFIR session、诊断高亮；格式化与代码风格设置页；导航策略；find usages / references；语言壳与折叠冒烟测试 | 类型层级、调用层级等按需补 |
-| 3 鸿蒙工程模型与同步 | 进行中 | `domain:project-model`（build-profile / module / oh-package 解析，JSON5 归一 + 单测）；**整工程扫描 + 模块本地依赖图**；宿主同步 EP 接线（projectInit / preSync / syncModule / postSync，preSync 已落地扫描与缓存）；工程结构 provider 骨架；鸿蒙 JSON5 配置 JSON Schema 校验（自实现 Provider） | 同步流程到真实 DevEco 宿主的端到端验证；模块依赖 → Analysis session 映射深化 |
-| 4 构建与运行 | 进行中 | `domain:toolchain`：**移植 intellij-ide 的仓颉 SDK 模型**（`CjSdk`/`CjSdkDetector`/`CjSdkDiscoverer`/`CangJieEnv`/`SdkVersionParser`）+ DevEco 侧安装布局与 hvigor 环境注入（含单测）；宿主 `com.huawei.deveco.hvigor` 的 `extendEnvProvider` / `filterFactory` 自实现 | SDK Registry / 项目 SDK 配置；`ide:run`（Run Configuration / HAP 构建 / 构建事件）；`com.huawei.deveco.build` compileBuildListener |
-| 5 调试 | 未开始 | — | OpenHarmony debugger 接入 |
-| 6 高级能力与差异化 | 未开始 | — | dts2cj、模板、profiler 等 |
-| 7 清理与发布 | 未开始 | — | 文档、CI、发布 |
+| 0 准备 | 完成 | 官方插件只读镜像、构建基线 | — |
+| 1 去官方化脚手架 | 完成 | 移除 7 个官方 jar；插件 ID `org.cangnova.cangjie.deveco`；三道产物校验；实机装载零官方类残留 | — |
+| 2 语言壳与语义链路 | 大部分完成 | 文件类型 / parser / 高亮 / 配色 / 折叠 / 括号匹配；Analysis API provider 工厂、CFIR session、诊断高亮；导航策略 / find usages / references；格式化 | 类型层级、调用层级、文档悬浮未做；"与 intellij-ide 同基线测试样例"未提炼 |
+| 3 鸿蒙工程模型与同步 | 大部分完成 | build-profile/module/oh-package 解析 + 整工程扫描 + 依赖图；宿主同步 EP（projectInit/preSync/syncModule/postSync）；鸿蒙 JSON5 Schema 校验；cjpm 侧已随 package-manager/intellij-ide 移植 | **端到端验证缺失**（未在 DevEco 打开真实鸿蒙工程验证同步）；模块依赖 → Analysis session 映射深化 |
+| 4 构建与运行 | 大部分完成 | `domain:toolchain`（SDK 模型 + Registry + hvigor 环境注入）；`com.huawei.deveco.build` compileBuildListener；`ide:run`（cjpm 运行配置 / 构建事件 / OutputParser）| **HAP 构建链路未实测**（从 IDE 触发 HAP 构建 + 构建事件可视化的完成标准未验证） |
+| 5 调试 | 部分完成（注意范围差异） | 已移植 intellij-ide 的 debugger-api / dap / proto（cjpm·CLI 侧自研 DAP 调试器、行/地址断点、内存视图、LLDB 控制台）| **`com.huawei.ohos` harmonyDebugger（鸿蒙设备/模拟器调试）未实现**——阶段完成标准"设备断点调试可用"未达成 |
+| 6 高级能力与差异化 | 部分完成 | 宏展开 IDE 集成（ide:macro 全量）；LSP4IJ 客户端壳 | 重命名 / 类型层次 / 调用层次 / 文档悬浮；HarmonyOS 页·Ability·HAR 生成向导；Harmony 资源语义；dts2cj / profiler |
+| 7 清理与发布 | 未开始 | 发布 zip 产出与描述符校验工具已具备 | `migr-*` 阶段 tag 一个未打；安装文档 / PROJECT_STRUCTURE.md / AGENTS.md；CI |
+| 全量验收 | 未达成 | — | "全新环境：建工程 → 编码 → 构建 HAP → 设备调试"闭环未跑通 |
+
+**冒烟发现的缺陷（本轮待修）**：Disposer 泄漏 ×2（`CangJieProjectSettingsPanel` / `CjNewProjectPanel`，peer 未 dispose）；261 下 `ide:base:test` 平台测试收尾悬挂。
 
 ## 迭代记录
 
