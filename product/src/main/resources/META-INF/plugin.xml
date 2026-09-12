@@ -219,6 +219,19 @@
             implementation="org.cangnova.cangjie.deveco.ide.usage.DevecoCangJieUsageTypeProvider"/>
     </extensions>
 
+    <!-- 快速文档（对标官方 lsp-client 的 documentationProvider；本地路线走 platform.backend.documentation
+         DocumentationTarget，与上游 for-ide cangjie-editor.xml 注册一致） -->
+    <extensions defaultExtensionNs="com.intellij">
+        <platform.backend.documentation.psiTargetProvider
+            id="CangJieDocumentationTargetProvider"
+            implementation="org.cangnova.cangjie.ide.documentation.CangJiePsiDocumentationTargetProvider"/>
+        <platform.backend.documentation.targetProvider
+            id="CangJieDocumentationTargetProvider"
+            implementation="org.cangnova.cangjie.ide.documentation.CangJieDocumentationTargetProvider"/>
+        <platform.backend.documentation.inlineDocumentationProvider
+            implementation="org.cangnova.cangjie.ide.documentation.CangJieInlineDocumentationProvider"/>
+    </extensions>
+
     <!-- Live Templates（lsp-client 的模板数据 + 上下文，适配上游 PSI） -->
     <extensions defaultExtensionNs="com.intellij">
         <defaultLiveTemplates file="/liveTemplates/cangjie.xml"/>

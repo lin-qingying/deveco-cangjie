@@ -53,8 +53,16 @@
 > （`deveco/ide/breadcrumbs` 与 `deveco/ide/description` 包，适配上游 PSI）。
 > 已补（同日第三批）：usageTypeProvider（`deveco/ide/usage` 包：导入处 → CLASS_IMPORT、
 > 字符串模板 → LITERAL_USAGE，适配上游 PSI）。
-> 仍缺：**重命名/安全删除/移动、资源引用与跨语言、层次视图、文档悬浮、文件结构分组**。
-> （文档悬浮依赖上游 CDoc 渲染子系统 + `-Xcontext-parameters` + psi mainReference 扩展，暂缓。）
+> 已补（同日第四批）：快速文档——移植上游文档链路（`ide/documentation` DocumentationTarget 三入口 +
+> `highlighter/CDocRenderer` 等渲染件 + `references/referenceUtil`），注册
+> `platform.backend.documentation.psiTargetProvider/targetProvider/inlineDocumentationProvider`；
+> 官方 documentationProvider ×2 中 Harmony 资源文档部分为宿主专属不实现。
+> 仍缺（复核结论，按「intellij-ide 未实现则不做」原则收敛）：**重命名/安全删除/移动、
+> 资源引用与跨语言（gotoDeclarationHandler 资源跳转）、层次视图（call/typeHierarchyProvider）、
+> 文件结构分组（fileStructureGroupRuleProvider）、surroundDescriptor/overrideMethod/词选择扩展**。
+> 复核：上游 intellij-ide 全模块无 RenameHandler/SafeDeleteProcessor/MoveFileHandler/refactoringSupport
+> （`ide/refactoring` 目录为空）、无 Hierarchy Provider、无用法分组规则、无 surround/override 实现；
+> 官方这些 EP 均为对宿主 `com.huawei.ace.*`/LSP 的客户端接线，非上游能力，故不做。
 
 ### 3. project-mgmt（同步外围）
 - `syncProject`（tools-extension 也有两份）——项目级同步入口，deveco 仅实现了 pre/post/syncModule。

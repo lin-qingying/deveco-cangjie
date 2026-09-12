@@ -18,6 +18,9 @@ kotlin {
         // 上游 for-ide jar 由 pre-release Kotlin 产出；本插件模块消费其符号时放行该检查。
         // 对齐做法见主仓库 includeBuild 源码接入（等同版本，无需此参数）；此处文件方式接入需显式放行。
         freeCompilerArgs.add("-Xskip-prerelease-check")
+        // 文档悬浮链路（CangJieDocumentationTarget）沿用上游 context(CaSession) 写法；
+        // Kotlin 2.2 中 context parameters 仍需显式开启。
+        freeCompilerArgs.add("-Xcontext-parameters")
     }
 }
 
@@ -55,6 +58,8 @@ val cangjieForIdeJars = files(
         ":analysis:low-level-api-cfir",
         ":analysis:decompiled:decompiler-to-psi",
         ":analysis:cj-references",
+        // 文档链路（cDocUtil）依赖 org.cangnova.cangjie.utils.toLowerCaseAsciiOnly（util 模块）。
+        ":util",
     ).map(::cangjieJar)
 )
 

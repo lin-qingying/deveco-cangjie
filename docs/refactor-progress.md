@@ -542,3 +542,32 @@ ClassNotFoundException / PluginException。
    待修：peer 侧补 dispose 或面板改挂父 Disposable。
 2. 261 基线下 `ide:base:test` 平台测试任务收尾悬挂（测试全过、XML 已产出），疑似 fixture 卸载问题。
 
+
+### 2026-09-12 · 快速文档（文档悬浮，差距分析 lsp-client 文档缺口补齐）
+
+- 移植上游 for-ide `ide:base` 文档链路 8 文件（保持上游包名）：
+  - `ide/documentation/CangJieDocumentationTarget.kt`（DocumentationTarget：签名渲染 + CDoc 正文 +
+    容器/文件信息，走 `analyze` + `CaRenderer.render` + `CaDeclarationSymbol.findCDoc`）；
+  - `ide/documentation/CangJieDocumentationTargetProviders.kt`（PsiDocumentationTargetProvider /
+    DocumentationTargetProvider / InlineDocumentationProvider 三入口）；
+  - `highlighter/CDocRenderer.kt`（CDoc markdown→HTML 渲染、@param/@return/@throws 分节、
+    链接语义高亮，依赖 org.intellij.markdown——261 平台 lib 自带 `intellij.libraries.markdown.jar`）；
+  - `highlighter/cDocUtil.kt`（PSI 侧 CDoc 查找：owned/container @property/@param）；
+  - `highlighter/CangJieIdeDeclarationRenderer.kt` + `CangJieIdeDescriptorRendererHighlightingManager.kt`
+    （签名高亮渲染）；
+  - `highlighter/CangJieHighlighterAttributeUtils.kt`（textAttributesKeyForCjElement 薄包装）；
+  - `references/referenceUtil.kt`（`CjElement.mainReference` 统一引用入口）。
+- 构建：ide/base `cangjieForIdeJars` 增补 `:util`（`toLowerCaseAsciiOnly`）；Kotlin 2.2 的
+  context parameters 需显式 `-Xcontext-parameters`（上游文档代码用 `context(_: CaSession)` 写法）。
+- plugin.xml 注册 `platform.backend.documentation.psiTargetProvider` /
+  `targetProvider` / `inlineDocumentationProvider`（与上游 cangjie-editor.xml 一致）。
+- 不移植：`ide/toolwindow/doc`（远程文档浏览工具窗，官方 DevEco 插件无此功能）。
+
+**验证记录**：`:modules:ide:base:compileKotlin` + `:product:buildPlugin` BUILD SUCCESSFUL；
+描述符校验通过（83 jar，类引用 249：外部 3、本地 246 全命中）。
+
+**新发现（验证口径）**：host 模式（devEcoHome=.host 副本）下所有模块的 `test` 任务均无法运行——
+`intellijPlatformTestRuntimeFixClasspath` 对 local(DevEco) 解析报 `IDE in path ... is invalid`；
+临时切 fallback（注释 devEcoHome）又因离线缺 `com.jetbrains.intellij.platform:test-framework:261.23567.138`
+maven 缓存失败（需联网一次预热）。故 host 模式验证口径 = compileKotlin + buildPlugin + 描述符校验，
+test 留待联网 fallback 或 CI。
