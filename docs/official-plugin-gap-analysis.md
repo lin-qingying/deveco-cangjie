@@ -51,7 +51,9 @@
 > contextId 与官方一致（Cangjie / Cangjie_COMPONENT / Cangjie_DIALOG / Cangjie_CLASS / Cangjie_CLASS_FIELD）。
 > 已补（同日第二批）：breadcrumbsInfoProvider、elementDescriptionProvider
 > （`deveco/ide/breadcrumbs` 与 `deveco/ide/description` 包，适配上游 PSI）。
-> 仍缺：**重命名/安全删除/移动、资源引用与跨语言、层次视图、文档悬浮、usageTypeProvider、文件结构分组**。
+> 已补（同日第三批）：usageTypeProvider（`deveco/ide/usage` 包：导入处 → CLASS_IMPORT、
+> 字符串模板 → LITERAL_USAGE，适配上游 PSI）。
+> 仍缺：**重命名/安全删除/移动、资源引用与跨语言、层次视图、文档悬浮、文件结构分组**。
 > （文档悬浮依赖上游 CDoc 渲染子系统 + `-Xcontext-parameters` + psi mainReference 扩展，暂缓。）
 
 ### 3. project-mgmt（同步外围）
