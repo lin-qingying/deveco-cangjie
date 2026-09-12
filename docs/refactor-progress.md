@@ -571,3 +571,53 @@ ClassNotFoundException / PluginException。
 临时切 fallback（注释 devEcoHome）又因离线缺 `com.jetbrains.intellij.platform:test-framework:261.23567.138`
 maven 缓存失败（需联网一次预热）。故 host 模式验证口径 = compileKotlin + buildPlugin + 描述符校验，
 test 留待联网 fallback 或 CI。
+
+### 2026-09-12 · 新建项目仓颉模板（对标官方 project-mgmt templateProvider + renderInitTemplate ×6）
+
+用户实测 DevEco 6.1 新建项目向导没有仓颉模板（官方靠 cangjie-mgmt-plugin 在线下载官方仓颉插件，
+未装即无模板）→ deveco 直接注册宿主向导 EP，替代官方插件提供仓颉模板。
+
+**实现**（全部在 deveco 内新建，不改上游）：
+
+- 模板资源 `product/templates/`（621K，自官方 project-mgmt `src/main/resources/templates` 复制：
+  ability/Cangjie Empty Ability、Hybrid Cangjie Ability、library/Cangjie Static Library、other、
+  page/Component、common，含 templateCompatible.json / templateNoCompatible.json 元数据）。
+- `deveco-bridge/src/hostSync/kotlin/.../bridge/hostsync/template/` 6 文件：
+  - `DevecoCangjieTemplateProvider`（宿主 `com.huawei.templateProvider` EP：providerId=ohos、
+    templatePath="lib/templates"、getMetaFileName 按 `cangjie.compatible.sdk.location` 切换
+    compatible/noCompatible；官方的国内区门控 isProjectChinaCountryCode 不移植）；
+  - `DevecoCangjieInitTemplates`（6 渲染器：InitProject/Library/Share/Ability/Module + EnableHar，
+    `shouldRenderByKey` 过滤模板名含 cangjie，`applyCommonParams` 注入
+    enableCangjieAction/cjPackageName/SDK 兼容与 cjc 版本；官方 TraceUtils 埋点不移植）；
+  - `DevecoCangjieTemplateParams`（官方 SdkUtils.isConfigCompatibleSdk 瘦身：反射宿主
+    TemplateConstant.LATEST_API_VERSION + system property；cjc 版本回退默认 "1.1.0"）；
+  - `DevecoCangjieConfigPathHandler`（官方原样：读 `<config>/options/<os>/cangjie_settings.xml`
+    替换 cjPackageName，禁用 XML 外部实体）、`DevecoCangjieRenderUtil`（setViewName）、
+    `DevecoCangjieTemplateConstants`。
+- plugin.xml 新增 `defaultExtensionNs="com.huawei"` 块：`templateProvider` + `renderInitTemplate` ×6
+  （order="first"）。
+- 打包：product `prepareSandbox` 把 `product/templates` 落位到沙箱/zip 内
+  `cangjie-deveco/lib/templates/`（宿主按 `getTemplatePath()="lib/templates"` 相对插件安装目录读取）。
+
+**依赖组织对齐官方（本轮关键修正）**：
+
+- 官方 project-mgmt 以 `devEcoJars` 模式列表从 DevEco 依赖束取 jar 编译（OBS 下载的
+  deveco-dependencies zip 即 DevEco 安装骨架）；deveco-bridge 照此挂本地 DevEco 安装目录：
+  `lib/hwlib.jar`、`plugins/harmony/lib/cangjie-mgmt-plugin-*.jar`、`plugins/hvigor-support/lib/*`、
+  `plugins/openharmony/lib/` 下 build-system / hos-hvigor-model / ohos-debugger / ohos-hdclib /
+  ohos-project-model / ohos-resource / project-mgmt / **sdk-core（ApiVersion）** /
+  sdk-hos-core / **sdk-hos-idea（SdkUtil）** 全部 compileOnly。
+- 排查结论：`com.huawei.deveco.sdkmanager.*` 不在 project-mgmt/hos-project-mgmt jar，
+  分散在 openharmony 的 sdk-core / sdk-hos-idea（此前全插件扫描脚本方式不可靠，逐 jar
+  `unzip -l | grep` 定位）。
+
+**打包链路修正（IPG 2.16 机制）**：`buildPlugin`(Zip) 打的是 `prepareSandbox.pluginDirectory`
+（= 沙箱 `plugins/<projectName>/`），而 projectName 默认取模块名 `product` → 自定义 into 路径与
+打包根错位，模板进不了 zip。修正：`intellijPlatform { projectName = "cangjie-deveco" }` 统一
+插件目录名与 zip 根名；模板 spec 用 `into(pluginName.map { "$it/lib/templates" })` 跟随 pluginName。
+
+**验证记录**（host 口径 = compileKotlin + buildPlugin + 描述符校验 + zip 内容核对）：
+`:modules:deveco-bridge:compileKotlin` + `:product:buildPlugin` BUILD SUCCESSFUL；
+zip 内 `cangjie-deveco/lib/templates/` 302 条目 ✓；bridge jar 含 6 模板类 ✓；
+plugin.xml 含 templateProvider + renderInitTemplate ×6 ✓；描述符校验通过（83 jar、
+16659 类、引用 256：外部 3、本地 253）✓。实机向导效果待安装到 DevEco 验证。

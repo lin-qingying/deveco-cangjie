@@ -8,7 +8,7 @@
 
 | 官方模块 | 对应 deveco 现状 | 缺口 |
 | --- | --- | --- |
-| project-mgmt（工程同步） | **部分覆盖**：hostSync EP（projectInit/preSync/syncModule/postSync）+ compileBuildListener 自实现；Harmony 工程模型/扫描/依赖图 | syncProject、工程树节点、模板渲染、配置更新器、envProvider |
+| project-mgmt（工程同步） | **部分覆盖**：hostSync EP（projectInit/preSync/syncModule/postSync）+ compileBuildListener 自实现；Harmony 工程模型/扫描/依赖图；**模板渲染（templateProvider + renderInitTemplate ×6 + lib/templates）** | syncProject、工程树节点、配置更新器、envProvider |
 | sdk-mgmt（SDK 管理） | **大部分覆盖**：projectInit/filterFactory/extendEnvProvider 自实现；CjSdkRegistry/项目 SDK 配置 | SDK 管理页组件、stacktrace 折叠 |
 | build-support | **已覆盖**（并入 sdk-mgmt/project-mgmt 的 EP） | — |
 | dap-client（鸿蒙调试） | **未实现** | `com.huawei.ohos.harmonyDebugger`（OpenHarmony / Dual 双调试器） |
@@ -69,6 +69,11 @@
 - `projectNodeProvider`（CangjieNodeProvider，工程树节点）。
 - `templateProvider` + `renderInitTemplate` ×6（CangjieInitProject/Module/Ability/Library/EnableHar
   等 **HarmonyOS 工程/模块/Ability 模板渲染**，阶段 6 的「页/Ability/HAR 向导自实现」主体）。
+  > 已补（2026-09-12，hostSync 路线）：`DevecoCangjieTemplateProvider` + 6 个渲染器
+  > （`deveco-bridge/src/hostSync/kotlin/.../template/`），注册宿主 `com.huawei.templateProvider` /
+  > `renderInitTemplate` EP；官方模板资源（ability/library/page/other/common，621K）打包进插件
+  > `lib/templates`；依赖清单对齐官方 project-mgmt 的 `devEcoJars`（sdk-core 提供 ApiVersion、
+  > sdk-hos-idea 提供 SdkUtil 等）。官方的国内区门控（isProjectChinaCountryCode）与 TraceUtils 埋点不移植。
 - `envProvider`、`updateProvider` ×6（Asan/Cfg/Integration/OptimizationProfile 等配置文件更新器）。
 - `com.intellij.daemon.highlightInfoFilter`（Json 高亮过滤）。
 

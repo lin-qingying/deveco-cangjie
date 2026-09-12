@@ -38,14 +38,32 @@ dependencies {
     if (devEcoHome.isPresent) {
         // 宿主内置插件 jar 仅参与编译；运行时由 DevEco 宿主提供，
         // 若打进行内会与宿主自身副本冲突（重复类 / 重复扩展点声明）。
-        compileOnly(fileTree(File(devEcoHome.get(), "plugins/openharmony/lib")) {
-            include("ohos-project-model-*.jar")
+        // 依赖清单对齐官方 project-mgmt 的 devEcoJars 列表
+        // （external/cangjie_deveco_plugins/project-mgmt/build.gradle）：
+        // IDE 核心库 + 鸿蒙模板框架 / 工程模型 / SDK 定位（sdk-core 提供 ApiVersion、
+        // sdk-hos-idea 提供 SdkUtil）等，保证 hostSync 源集可引用全部宿主 API。
+        compileOnly(fileTree(File(devEcoHome.get(), "lib")) {
+            include("hwlib.jar")
+        })
+        compileOnly(fileTree(File(devEcoHome.get(), "plugins/harmony/lib")) {
+            include("cangjie-mgmt-plugin-*.jar")
         })
         compileOnly(fileTree(File(devEcoHome.get(), "plugins/hvigor-support/lib")) {
             include("hvigor-support-*.jar")
         })
         compileOnly(fileTree(File(devEcoHome.get(), "plugins/openharmony/lib")) {
-            include("build-system-*.jar")
+            include(
+                "build-system-*.jar",
+                "hos-hvigor-model-*.jar",
+                "ohos-debugger-*.jar",
+                "ohos-hdclib-*.jar",
+                "ohos-project-model-*.jar",
+                "ohos-resource-*.jar",
+                "project-mgmt-*.jar",
+                "sdk-core-*.jar",
+                "sdk-hos-core-*.jar",
+                "sdk-hos-idea-*.jar",
+            )
         })
     }
 

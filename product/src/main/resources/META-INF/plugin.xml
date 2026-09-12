@@ -851,6 +851,31 @@
             order="last"/>
     </extensions>
 
+    <!-- ===== 宿主新建项目向导：仓颉模板（对标官方 project-mgmt templateProvider + renderInitTemplate ×6；
+         EP 声明于宿主 openharmony 插件 project-mgmt.xml，仅 DevEco 宿主下生效） ===== -->
+    <extensions defaultExtensionNs="com.huawei">
+        <templateProvider
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.template.DevecoCangjieTemplateProvider"/>
+        <renderInitTemplate
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.template.DevecoCangjieInitProjectTemplate"
+            order="first"/>
+        <renderInitTemplate
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.template.DevecoCangjieInitLibraryTemplate"
+            order="first"/>
+        <renderInitTemplate
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.template.DevecoCangjieInitShareTemplate"
+            order="first"/>
+        <renderInitTemplate
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.template.DevecoCangjieInitAbilityTemplate"
+            order="first"/>
+        <renderInitTemplate
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.template.DevecoCangjieInitModuleTemplate"
+            order="first"/>
+        <renderInitTemplate
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.template.DevecoCangjieEnableHarTemplate"
+            order="first"/>
+    </extensions>
+
     <!-- ===== project listeners（session 失效 + low-level CFIR） ===== -->
     <projectListeners>
         <listener

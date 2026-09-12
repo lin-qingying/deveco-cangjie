@@ -158,6 +158,11 @@ dependencies {
 }
 
 intellijPlatform {
+    // 统一插件目录名与 zip 根名（IPG projectName 默认取模块名 "product"，
+    // 会导致 prepareSandbox 沙箱目录与 buildPlugin 的打包根不一致，
+    // lib/templates 等附加资源进不了发行 zip）。
+    projectName = "cangjie-deveco"
+
     autoReload = true
 
     // 官方插件校验器（verifyPlugin）需配置 ides 且下载/解压完整 IDE（约 2-3GB）。
@@ -192,6 +197,16 @@ tasks {
         dependsOn(checkCangjieFrontendRuntime)
         dependsOn(checkPluginRuntimeClasspath)
         archiveBaseName.set("cangjie-deveco")
+    }
+
+    // 仓颉工程模板：官方 project-mgmt 的模板资源（ability/library/page/other/common），
+    // 落位到插件目录 lib/templates（宿主 TemplateProvider.getTemplatePath() = "lib/templates"，
+    // 相对插件安装目录读取）。目标路径跟随 pluginName（= projectName = cangjie-deveco），
+    // 保证与 buildPlugin 的打包根（prepareSandbox.pluginDirectory）一致。
+    prepareSandbox {
+        from(layout.projectDirectory.dir("templates")) {
+            into(pluginName.map { "$it/lib/templates" })
+        }
     }
 
     // runIde 跑在 fallback 基线沙箱里：语言壳 / 宏 / 运行配置可验证，
