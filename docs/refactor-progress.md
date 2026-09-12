@@ -482,3 +482,20 @@ interface）均能在打包 jar 中找到、自定义扩展点均已声明；平
 | `:product:buildPlugin`（DevEco 副本平台，261） | BUILD SUCCESSFUL（7m04s） |
 | `tools/check-plugin-descriptor.py` | 231 类引用 228 本地全命中、扩展点全声明 |
 
+### 2026-09-12 · 冒烟：runIde 实机运行 DevEco Studio（首轮通过，附两项发现）
+
+`./gradlew :product:runIde`（GRADLE_USER_HOME=.gradle-home）在沙箱里启动了真 DevEco Studio
+（`idea-sandbox/DS-26.0.0.821/`，宿主为 .host 副本），并正常退出（BUILD SUCCESSFUL 8m48s）。
+
+**插件装载**：`Loaded custom plugins: Cangjie DevEco (1.0.0-SNAPSHOT)`；required plugin id
+`org.cangnova.cangjie.deveco`；全程无 "Problems found loading plugins"、无
+ClassNotFoundException / PluginException。
+
+**发现（后续修正项）**：
+
+1. IDE 退出时报告两个 Disposer 泄漏：`CangJieProjectSettingsPanel`、`CjNewProjectPanel`
+   （注册到 ROOT_DISPOSABLE 未被 dispose）。后者源于 `CjProjectGeneratorPeer` 从不 dispose
+   `CjNewProjectPanel`（`GeneratorPeerImpl` 无 dispose 钩子）；上游 intellij-ide 同样存在。
+   待修：peer 侧补 dispose 或面板改挂父 Disposable。
+2. 261 基线下 `ide:base:test` 平台测试任务收尾悬挂（测试全过、XML 已产出），疑似 fixture 卸载问题。
+
