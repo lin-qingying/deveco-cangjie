@@ -67,6 +67,10 @@ dependencies {
     implementation(kotlin("stdlib"))
     implementation(project(":modules:deveco-bridge"))
     implementation(project(":modules:core"))
+    // Analysis API IDE 宿主层（analysisApiPlatform）引用 toolchain 的 CjProjectSdkConfig
+    // 与 project-model 的 CjProjectSettingsBase（SDK/设置变更监听）。
+    implementation(project(":modules:domain:toolchain"))
+    implementation(project(":modules:domain:project-model"))
     implementation(project(":modules:foundation"))
 
     compileOnly(cangjieForIdeJars)
