@@ -353,3 +353,25 @@ postStartupActivity、4 个 applicationService 与 2 个 action。
 | `:modules:domain:toolchain:compileKotlin` / `:modules:domain:package-manager:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 宏：建立 `modules/ide/macro`
+
+**依据**：`../intellij-ide/modules/ide/macro`（39 文件 / 7002 行）。
+
+**改动**：
+
+- 整体移植：`macro/{server,server/protocol,compiler,service,pipeline,cache,psi,configurable,ui}`；
+  消息资源 CangJieMacroBundle(.properties/_zh_CN)。
+- 引入 FlatBuffers 生成类 `MacroMsgFormat`（17 个 Kotlin 生成文件，源为上游 `flatbuffers-gen` 的
+  `bin/main/MacroMsgFormat`，schema 无命名空间 → 默认包）；依赖 `com.google.flatbuffers:flatbuffers-java:25.2.10`。
+- 剔除 `CjMacroExpansionLineMarkerProvider`：上游引用了 psi 制品中尚不存在的
+  `CangJieMacroDeclarationShortNameIndex`（上游 WIP），对应注册一并跳过。
+- `product/.../plugin.xml`：注册 2 个扩展点（macroExpansionProviderFactory / macroDeclarationLocator）、
+  宏设置页、6 个 projectService、registryKeys、两个提供者工厂 + 声明定位器、宏管线两个 projectListener。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:ide:macro:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+

@@ -114,6 +114,18 @@
             qualifiedName="org.cangnova.cangjie.binaryExtension"
             interface="org.cangnova.cangjie.ide.project.structure.CangJieBinaryExtension"
             dynamic="true"/>
+
+        <!-- 宏展开（cangjie-macro.xml，移植 intellij-ide ide/macro） -->
+        <!-- 宏展开提供者工厂扩展点：注册多少个就有多少个可用引擎，cjc-frontend 为默认回退 -->
+        <extensionPoint qualifiedName="org.cangnova.cangjie.macroExpansionProviderFactory"
+                        interface="org.cangnova.cangjie.macro.service.MacroExpansionProviderFactory"
+                        dynamic="true"/>
+
+        <!-- 宏包声明定位器扩展点：查找项目中包含 macro package 声明的源码目录 -->
+        <extensionPoint qualifiedName="org.cangnova.cangjie.macroDeclarationLocator"
+                        interface="org.cangnova.cangjie.macro.compiler.MacroDeclarationLocator"
+                        dynamic="true"/>
+    
     </extensionPoints>
 
     <!-- ===== com.intellij 扩展（语言壳 + 分析平台 + CFIR session + 工程结构 + 宿主同步） ===== -->
@@ -359,6 +371,106 @@
             serviceInterface="org.cangnova.cangjie.project.service.CjProjectsService"
             serviceImplementation="org.cangnova.cangjie.project.service.impl.CjProjectsServiceImpl"/>
 
+
+
+        <!-- 宏展开（cangjie-macro.xml，移植 intellij-ide ide/macro） -->
+
+        <!-- 宏展开设置页面（顶层 Configurable） -->
+        <projectConfigurable instance="org.cangnova.cangjie.macro.configurable.CangJieMacroConfigurable"
+                             parentId="language.cangjie"
+                             groupId="language.cangjie"
+                             id="language.cangjie.macro"
+                             bundle="messages.CangJieMacroBundle" key="macro.configurable.title"/>
+
+        <!-- 宏展开服务 -->
+        <projectService
+                serviceInterface="org.cangnova.cangjie.macro.service.MacroExpansionService"
+                serviceImplementation="org.cangnova.cangjie.macro.service.MacroExpansionServiceImpl"/>
+
+        <!-- 宏编译服务 -->
+        <projectService
+                serviceInterface="org.cangnova.cangjie.macro.service.MacroCompilationService"
+                serviceImplementation="org.cangnova.cangjie.macro.service.MacroCompilationServiceImpl"/>
+
+        <!-- 宏编译/展开管线协调器 -->
+        <projectService
+                serviceInterface="org.cangnova.cangjie.macro.pipeline.MacroPipelineCoordinator"
+                serviceImplementation="org.cangnova.cangjie.macro.pipeline.MacroPipelineCoordinatorImpl"/>
+
+        <!-- 宏展开缓存服务 -->
+        <projectService
+                serviceImplementation="org.cangnova.cangjie.macro.cache.MacroExpansionCache"/>
+
+        <!-- 宏 PSI 展开服务（内存 PSI 替换） -->
+        <projectService
+                serviceImplementation="org.cangnova.cangjie.macro.psi.MacroPsiExpansionService"/>
+
+        <!-- 宏展开引擎持久化设置（保存用户选择的引擎 ID） -->
+        <projectService
+                serviceImplementation="org.cangnova.cangjie.macro.service.MacroExpansionSettings"/>
+
+        <!-- 宏展开选项 Registry Keys -->
+        <registryKey key="cangjie.macro.expansion.recursive"
+                     description="Enable recursive expansion of nested macros"
+                     defaultValue="true"
+                     restartRequired="false"/>
+        <registryKey key="cangjie.macro.expansion.use.cache"
+                     description="Enable caching of macro expansion results"
+                     defaultValue="true"
+                     restartRequired="false"/>
+        <registryKey key="cangjie.macro.expansion.timeout.ms"
+                     description="Timeout in milliseconds for macro expansion (0 = no timeout)"
+                     defaultValue="10000"
+                     restartRequired="false"/>
+        <registryKey key="cangjie.macro.expansion.auto.compile"
+                     description="Automatically compile macro declarations before expansion via --compile-macro"
+                     defaultValue="true"
+                     restartRequired="false"/>
+        <registryKey key="cangjie.macro.expansion.force.recompile"
+                     description="Force recompile macros ignoring cache (only effective when auto-compile is enabled)"
+                     defaultValue="false"
+                     restartRequired="false"/>
+
+        <!-- 宏编译选项 Registry Keys -->
+        <registryKey key="cangjie.macro.compilation.force.recompile"
+                     description="Force recompile macro declarations ignoring cache"
+                     defaultValue="false"
+                     restartRequired="false"/>
+        <registryKey key="cangjie.macro.compilation.timeout.ms"
+                     description="Timeout in milliseconds for macro compilation (0 = no timeout)"
+                     defaultValue="30000"
+                     restartRequired="false"/>
+        <registryKey key="cangjie.macro.compilation.parallel"
+                     description="Enable parallel compilation of macro packages"
+                     defaultValue="true"
+                     restartRequired="false"/>
+
+        <!-- 宏展开展示/调试缓存开关：启用后文件变更时自动触发宏展开，但不得注入语义分析 -->
+        <registryKey key="cangjie.macro.expansion.analysis.enabled"
+                     description="Enable macro expansion preview cache: auto-expand macros on file change for IDE display/debug only"
+                     defaultValue="false"
+                     restartRequired="false"/>
+
+        <!-- 宏展开文件对用户可见性 -->
+        <registryKey key="cangjie.macro.expansion.file.visible"
+                     description="Make .macrocall files visible to users in the IDE (project view, editor tabs, etc.)"
+                     defaultValue="false"
+                     restartRequired="false"/>
+
+        <!-- 宏展开行标 Registry Key -->
+        <registryKey key="cangjie.macro.expansion.line.marker.enabled"
+                     description="Show gutter icon for macro expressions to preview expansion"
+                     defaultValue="true"
+                     restartRequired="false"/>
+
+        <!-- 宏管线通知组 -->
+        <notificationGroup id="CangJie Macro"
+                           displayType="BALLOON"
+                           bundle="messages.CangJieMacroBundle"
+                           key="macro.notification.group.title"/>
+
+    
+
         <!-- CJPM（cjpm.xml，移植 intellij-ide domain/package-manager） -->
         <projectProvider implementation="org.cangnova.cangjie.cjpm.project.CjpmProjectProvider"/>
         <moduleBuilderProvider implementation="org.cangnova.cangjie.cjpm.wizard.CjpmModuleBuilderProvider"/>
@@ -567,6 +679,19 @@
         <sdkDownload implementation="org.cangnova.cangjie.ide.project.structure.download.SdkDownloader"/>
         <!-- CJPM 项目提供者（cjpm.xml，移植 intellij-ide domain/package-manager） -->
         <commandProvider implementation="org.cangnova.cangjie.cjpm.actions.CjpmCommandProvider"/>
+        <!-- 宏展开提供者工厂（cangjie-macro.xml） -->
+        <!-- cjc-frontend（默认引擎，isDefault=true，最终回退方案） -->
+        <macroExpansionProviderFactory
+                implementation="org.cangnova.cangjie.macro.compiler.CompilerMacroExpansionProviderFactory"/>
+
+        <!-- LSPMacroServer（内存展开引擎，不写磁盘文件） -->
+        <macroExpansionProviderFactory
+                implementation="org.cangnova.cangjie.macro.server.LspMacroServerProviderFactory"/>
+
+        <!-- 全量宏包声明定位器（不依赖语义分析，编译项目所有宏） -->
+        <macroDeclarationLocator
+                implementation="org.cangnova.cangjie.macro.compiler.FullProjectMacroDeclarationLocator"/>
+    
     </extensions>
 
     <!-- ===== 工具链：仓颉 SDK 检测器 / 发现器（deveco-toolchain.xml，移植 intellij-ide domain/toolchain） ===== -->
@@ -641,6 +766,12 @@
         <listener
             class="org.cangnova.cangjie.project.listener.CjProjectConfigurationListener"
             topic="org.cangnova.cangjie.project.event.CjProjectListener"/>
+        <!-- 宏管线监听（cangjie-macro.xml） -->
+        <listener class="org.cangnova.cangjie.macro.pipeline.MacroPipelineProjectSyncListener"
+                  topic="org.cangnova.cangjie.project.event.CjProjectListener"/>
+        <listener class="org.cangnova.cangjie.macro.pipeline.MacroFileChangeListener"
+                  topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+    
     </projectListeners>
 
     <!-- ===== 动作（telemetry.xml，移植 intellij-ide domain/telemetry） ===== -->
