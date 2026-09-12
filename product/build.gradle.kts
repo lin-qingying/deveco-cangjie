@@ -153,6 +153,11 @@ dependencies {
 intellijPlatform {
     autoReload = true
 
+    // 官方插件校验器（verifyPlugin）需配置 ides 且下载/解压完整 IDE（约 2-3GB）。
+    // 当前 C 盘已满无法运行，磁盘释放后再启用，例如：
+    // pluginVerification { ides { recommended() } }  // 或 local(file(...)) 指向已解压的 IDE
+    // 期间的静态校验由 tools/check-plugin-descriptor.py 覆盖（描述符 / 类引用 / 扩展点）。
+
     pluginConfiguration {
         name = "Cangjie DevEco"
 
