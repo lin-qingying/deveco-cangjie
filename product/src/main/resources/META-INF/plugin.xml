@@ -71,6 +71,12 @@
             interface="org.cangnova.cangjie.analysis.low.level.api.cfir.sessions.LLCfirSessionConfigurator"
             area="IDEA_PROJECT"
             dynamic="true"/>
+        <!-- 来自 analysis-api-cfir jar（cangjie-analysis-api-cfir.xml）；此前漏声明，
+             高亮 pass 反复报 "Missing extension point: ...cfirExtensionRegistrar" -->
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.cfir.extensions.cfirExtensionRegistrar"
+            interface="org.cangnova.cangjie.cfir.extensions.CfirExtensionRegistrarAdapter"
+            area="IDEA_PROJECT"/>
         <extensionPoint
             qualifiedName="org.cangnova.cangjie.toolchain.sdkDetector"
             interface="org.cangnova.cangjie.toolchain.api.CjSdkDetector"
