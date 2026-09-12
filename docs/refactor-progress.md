@@ -485,6 +485,19 @@ interface）均能在打包 jar 中找到、自定义扩展点均已声明；平
 | `:product:buildPlugin`（DevEco 副本平台，261） | BUILD SUCCESSFUL（7m04s） |
 | `tools/check-plugin-descriptor.py` | 231 类引用 228 本地全命中、扩展点全声明 |
 
+### 2026-09-12 · 编辑器智能动作（差距分析第 2 项部分补齐）
+
+对照 `docs/official-plugin-gap-analysis.md`（官方 lsp-client 缺口），补齐**本地路线可覆盖**的编辑辅助：
+移植上游 ide:base `ide/editor` 包——`CangJieTypedHandler` / `CDocTypedHandler` / `CangJieRawStringTypedHandler`、
+`CangJieBackspaceHandlerDelegate` / `CangJieRawStringBackspaceHandler` / `CangJieStringTemplateBackspaceHandler`、
+`CangJieQuoteHandler`（fileType CangJie）、`CangJieMultilineStringEnterHandler`（order before EnterBetweenBraces）。
+plugin.xml 新增「编辑器智能动作」扩展块；`ide:base` 补 `:modules:foundation` 依赖（safeAs）。
+
+**暂缓**：文档悬浮（platform.backend.documentation.*）——依赖上游 CDoc 渲染子系统、
+`-Xcontext-parameters` 实验特性与 psi `mainReference` 扩展，需单独立项。
+
+**验证记录**：`:product:buildPlugin`（DevEco 副本平台）BUILD SUCCESSFUL。
+
 ### 2026-09-12 · 冒烟：runIde 实机运行 DevEco Studio（首轮通过，附两项发现）
 
 `./gradlew :product:runIde`（GRADLE_USER_HOME=.gradle-home）在沙箱里启动了真 DevEco Studio

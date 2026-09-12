@@ -62,6 +62,7 @@ dependencies {
     implementation(kotlin("stdlib"))
     implementation(project(":modules:deveco-bridge"))
     implementation(project(":modules:core"))
+    implementation(project(":modules:foundation"))
 
     compileOnly(cangjieForIdeJars)
 

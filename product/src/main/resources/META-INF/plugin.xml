@@ -208,6 +208,23 @@
 
     </extensions>
 
+    <!-- 编辑器智能动作（cangjie-editor.xml，移植 intellij-ide ide/editor） -->
+    <extensions defaultExtensionNs="com.intellij">
+        <typedHandler implementation="org.cangnova.cangjie.ide.editor.CangJieTypedHandler"/>
+        <typedHandler implementation="org.cangnova.cangjie.ide.editor.CDocTypedHandler"/>
+        <typedHandler implementation="org.cangnova.cangjie.ide.editor.CangJieRawStringTypedHandler"/>
+        <backspaceHandlerDelegate implementation="org.cangnova.cangjie.ide.editor.CangJieBackspaceHandlerDelegate"/>
+        <backspaceHandlerDelegate implementation="org.cangnova.cangjie.ide.editor.CangJieRawStringBackspaceHandler"/>
+        <backspaceHandlerDelegate implementation="org.cangnova.cangjie.ide.editor.CangJieStringTemplateBackspaceHandler"/>
+        <quoteHandler
+            fileType="CangJie"
+            className="org.cangnova.cangjie.ide.editor.CangJieQuoteHandler"/>
+        <enterHandlerDelegate
+            id="CangJieMultilineStringEnterHandler"
+            order="before EnterBetweenBracesHandler, before xmlEnter"
+            implementation="org.cangnova.cangjie.ide.editor.CangJieMultilineStringEnterHandler"/>
+    </extensions>
+
     <!-- CJPM 运行扩展（cjpm.xml，移植 intellij-ide domain/package-manager） -->
     <extensions defaultExtensionNs="org.cangnova.cangjie.run">
         <commandExecutor implementation="org.cangnova.cangjie.cjpm.run.CjpmCommandExecutor"/>

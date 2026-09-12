@@ -43,7 +43,11 @@
 
 > 说明：上述多数是对宿主 LSP（`com.huawei.ace.*`）的客户端接线；deveco 的对应核心能力
 > （语法高亮 / 诊断 / goto / find usages / 格式化）已走 Analysis API 本地实现并注册。
-> 真正的差距集中在：**编辑辅助细节、重命名/安全删除/移动、资源引用与跨语言、层次视图、文档、模板**。
+> **已补（2026-09-12，本地路线）**：编辑辅助细节——typedHandler ×3（含 CDoc / raw string）、
+> backspaceHandlerDelegate ×3、quoteHandler、multiline-string enterHandler（源自上游 ide:base
+> `ide/editor` 包，注册见 plugin.xml「编辑器智能动作」块）。
+> 仍缺：**重命名/安全删除/移动、资源引用与跨语言、层次视图、文档悬浮、模板**。
+> （文档悬浮依赖上游 CDoc 渲染子系统 + `-Xcontext-parameters` + psi mainReference 扩展，暂缓。）
 
 ### 3. project-mgmt（同步外围）
 - `syncProject`（tools-extension 也有两份）——项目级同步入口，deveco 仅实现了 pre/post/syncModule。
