@@ -126,6 +126,7 @@ dependencies {
     implementation(project(":modules:ide:ux"))
     implementation(project(":modules:ide:debugger-api"))
     implementation(project(":modules:ide:debugger-dap"))
+    implementation(project(":modules:ide:debugger-proto"))
     implementation(project(":modules:ide:run"))
     implementation(project(":modules:ide:project"))
 

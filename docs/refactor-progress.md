@@ -307,3 +307,27 @@ postStartupActivity、4 个 applicationService 与 2 个 action。
 | `:modules:domain:telemetry:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 调试器：建立 `modules/ide/debugger-proto`（proto 调试器）
+
+**依据**：`../intellij-ide/modules/ide/debugger-proto`（136 文件 / 28258 行 + 4 个 `.proto`）。
+其构建约定 `cangjie.intellij-module-protobuf` 实质为 `cangjie.intellij-module` + `com.google.protobuf`（0.9.4），
+本仓库直接在模块 build 中声明 protobuf 代码生成（protoc 3.24.4 / grpc 插件 1.58.0）。
+
+**改动**：
+
+- 新建 `modules/ide/debugger-proto`：DAP/protobuf 会话、断点（行/地址）、内存视图（vfs/editor/语言高亮）、
+  LLDB 控制台（文件类型/parser/补全）、设置页；依赖 foundation / domain:{telemetry,toolchain,project-model} /
+  debugger-api / ide:base，引入 `libs.bundles.protobuf` 与 pty4j 0.13.11。
+- `product/.../plugin.xml` 内联 `protodebugger.xml` 的扩展与动作（两种 breakpointType、内存视图
+  editor/vfs/fileType/parser、typedHandler、LLDB 语言、`language.cangjie.debugger.protobuf` 设置页、内存视图动作）。
+- 补齐 `ide:run` 的 `debugger/runconfig/{CjDebugRunner,CjDebugRunnerUtils}` 并注册 `CjDebugRunner`
+  programRunner（`ide:run` 增加 debugger-api/dap/proto 依赖）。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:ide:debugger-proto:compileKotlin` | BUILD SUCCESSFUL |
+| `:modules:ide:run:compileKotlin`（含 CjDebugRunner） | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+
