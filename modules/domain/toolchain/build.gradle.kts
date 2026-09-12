@@ -24,6 +24,7 @@ kotlin {
 
 dependencies {
     implementation(kotlin("stdlib"))
+    implementation(project(":modules:foundation"))
 
     testImplementation(kotlin("test"))
 
