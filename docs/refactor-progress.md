@@ -243,3 +243,27 @@ toolchain/{CjDebuggerToolchainService,DebuggerIndexFetcher},util/File}` 与
 | `:modules:ide:debugger-dap:compileKotlin` | BUILD SUCCESSFUL |
 | `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
 
+### 2026-09-12 · 阶段 4：建立 `modules/ide/run`（运行/构建）
+
+**依据**：`../intellij-ide/modules/ide/run`（33 文件 / 5038 行）。依赖链
+`foundation → domain:{toolchain,project-model} → ide:{ux,base}`，其中 `domain:project-model` 已先行移植。
+
+**改动**：
+
+- 新建 `modules/ide/run`，整体移植（暂未纳入 `debugger/runconfig/CjDebugRunner*` —— 依赖尚未移植的
+  `ide:debugger-proto`，待其落地后补）：
+  - 运行配置：`CangJie{Command,Program}RunConfiguration{,Type,Producer}`、`CangJieRunConfigurationBase`
+  - 构建：`CangJieBuild{Adapter,EventsConverter,Manager,OutputParser,SessionsQueueManager,TaskRunner}`、
+    `build/CjBuildTaskProvider`、`service/CjBuildTaskManager`
+  - 执行：`CangJieCommandRunner` / `CangJieProgramRunState` / `target/{CjLanguageRuntimeType,...}`
+- `product/.../plugin.xml` 注册 4 个 `org.cangnova.cangjie.run.*` 扩展点与
+  configurationType / producer / programRunner / stepsBeforeRunProvider /
+  executionTargetLanguageRuntimeType / projectTaskRunner / notificationGroup / projectService。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:ide:run:compileKotlin` | BUILD SUCCESSFUL |
+| `:product:buildPlugin`（离线） | BUILD SUCCESSFUL |
+

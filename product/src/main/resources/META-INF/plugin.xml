@@ -58,6 +58,34 @@
             qualifiedName="org.cangnova.cangjie.toolchain.sdkDiscoverer"
             interface="org.cangnova.cangjie.toolchain.api.CjSdkDiscoverer"
             dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.dependency.dependencyResolver"
+            interface="org.cangnova.cangjie.extension.CjDependencyResolver"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.dependency.packageManager"
+            interface="org.cangnova.cangjie.extension.CjPackageManager"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.dependency.repositoryProvider"
+            interface="org.cangnova.cangjie.extension.CjRepositoryProvider"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.run.commandExecutor"
+            interface="org.cangnova.cangjie.run.CangJieCommandExecutor"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.run.projectTaskRunner"
+            interface="org.cangnova.cangjie.run.CangJieProjectTaskRunner"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.run.runConfigurationExtension"
+            interface="org.cangnova.cangjie.run.CangJieRunConfigurationExtension"
+            dynamic="true"/>
+        <extensionPoint
+            qualifiedName="org.cangnova.cangjie.run.buildOutputParser"
+            interface="org.cangnova.cangjie.run.CangJieBuildOutputParser"
+            dynamic="true"/>
     </extensionPoints>
 
     <!-- ===== com.intellij 扩展（语言壳 + 分析平台 + CFIR session + 工程结构 + 宿主同步） ===== -->
@@ -94,6 +122,45 @@
         <projectService
             serviceInterface="org.cangnova.cangjie.debugger.dap.session.DebugSessionCoordinator"
             serviceImplementation="org.cangnova.cangjie.debugger.dap.session.DebugSessionCoordinator"/>
+
+        <!-- 仓颉工程/包模型服务（deveco-dependency.xml，移植 intellij-ide domain/project-model） -->
+        <projectService
+            serviceInterface="org.cangnova.cangjie.project.service.CjDependencyService"
+            serviceImplementation="org.cangnova.cangjie.project.service.impl.CjDependencyServiceImpl"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.registry.CjPackageRegistry"
+            serviceImplementation="org.cangnova.cangjie.registry.impl.CjPackageRegistryImpl"/>
+
+        <!-- 运行/构建（deveco-run.xml，移植 intellij-ide ide/run） -->
+        <configurationType
+            id="CangJieCommandRunConfigurationType"
+            implementation="org.cangnova.cangjie.run.CangJieCommandRunConfigurationType"/>
+        <configurationType
+            id="CangJieProgramRunConfigurationType"
+            implementation="org.cangnova.cangjie.run.CangJieProgramRunConfigurationType"/>
+        <runConfigurationProducer
+            id="CangJieCommandRunConfigurationProducer"
+            implementation="org.cangnova.cangjie.run.CangJieCommandRunConfigurationProducer"/>
+        <runConfigurationProducer
+            id="CangJieProgramRunConfigurationProducer"
+            implementation="org.cangnova.cangjie.run.CangJieProgramRunConfigurationProducer"/>
+        <programRunner
+            id="CangJieProgramRunner"
+            implementation="org.cangnova.cangjie.run.CangJieProgramRunner"/>
+        <programRunner
+            id="CangJieCommandRunner"
+            implementation="org.cangnova.cangjie.run.CangJieCommandRunner"/>
+        <stepsBeforeRunProvider
+            implementation="org.cangnova.cangjie.run.build.CangJieBuildTaskProvider"/>
+        <executionTargetLanguageRuntimeType
+            implementation="org.cangnova.cangjie.run.target.CjLanguageRuntimeType"/>
+        <projectTaskRunner
+            id="CangJieBuildTaskRunner"
+            implementation="org.cangnova.cangjie.run.CangJieBuildTaskRunner"
+            order="first"/>
+        <notificationGroup id="CangJie Build" displayType="BALLOON"/>
+        <projectService
+            serviceImplementation="org.cangnova.cangjie.run.CangJieBuildSessionsQueueManager"/>
 
         <!-- 配色设置页与配色方案 -->
         <additionalTextAttributes scheme="Default" file="colorScheme/DefaultDevecoCangJie.xml"/>
