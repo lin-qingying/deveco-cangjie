@@ -442,3 +442,25 @@ interface）均能在打包 jar 中找到、自定义扩展点均已声明；平
 | 宿主模式 `-PdevEcoHome` zip | 231 个类引用 228 本地全命中、扩展点全部已声明、无宿主 jar 混入 |
 | fallback zip | 仅 7 个 hostSync 类缺失（该模式不编译 hostSync，属预期） |
 
+### 2026-09-12 · 基线对齐：平台切到 2026.1.1（build 261），与 DevEco 6.1 宿主一致
+
+用户指出 DevEco 6.1 基于 IntelliJ Platform 2026.1（build 261，`build.txt` = DS-261.23567…），
+而原 fallback 基线 2025.3.1（253）存在 API 保真缺口。已将 `devecoSyncPlatformVersion` 升到 2026.1.1、
+`pluginSinceBuild` 243→261；Gradle 缓存经 `GRADLE_USER_HOME=.gradle-home`（gitignore）落在 D 盘，绕开 C 盘满的问题。
+
+**261 适配（两处）**：
+
+- `ide:run` 的 `run/compat/BuildEventsCompat.kt`：261 起 `BuildEvents` 工厂改为
+  `start(id, message)` / `finish(id, message, result)` / `fileMessage(message, kind, filePosition)` /
+  `output(message)`（必填参数入构造，`withId`/`withMessage`/`withStartId`/`withKind` 移除），
+  兼容层按新签名重写；OutputBuildEvent 的 stdout/stderr 改用 `ProcessOutputType` 表达。
+- `ide:project` 的 `sdkdownloaddialog.kt`：261 起 `myAccessor.getText()` 返回 `@Nullable`，两处改安全调用。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:product:buildPlugin`（261 基线） | BUILD SUCCESSFUL |
+| 四模块测试（261 基线） | 38 测试 0 失败（按 test-results XML） |
+| `:modules:ide:base:test` 任务收尾 | ⚠️ 平台测试任务在 261 上收尾悬挂（>20min 无输出，已终止）；测试结果 XML 已全部产出，需后续排查 |
+

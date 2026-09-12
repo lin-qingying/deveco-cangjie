@@ -21,13 +21,15 @@ import com.intellij.build.events.BuildEvents
 import com.intellij.build.events.BuildEventsNls
 import com.intellij.build.events.MessageEvent
 import com.intellij.build.events.StartEvent
+import com.intellij.execution.process.ProcessOutputType
 import org.jetbrains.annotations.Nls
 
 /**
- * BuildEvents 兼容层 - Builder 版本 (253+)
+ * BuildEvents 兼容层 - Builder 版本 (261)
  *
- * 此文件用于 IntelliJ Platform 2025.3 及以后版本。
- * 在这些版本中，使用 BuildEvents.getInstance() 的 Builder 模式创建事件对象。
+ * IntelliJ Platform 261 起，事件工厂改为「必填参数入构造 + Builder 补可选字段」：
+ * `start(id, message)` / `finish(id, message, result)` / `fileMessage(message, kind, filePosition)` /
+ * `output(message)`，不再提供 `withId` / `withMessage` / `withStartId` / `withKind`。
  */
 
 /**
@@ -40,11 +42,9 @@ fun createStartEvent(
     @BuildEventsNls.Message message: String
 ): StartEvent {
     return BuildEvents.getInstance()
-        .start()
-        .withId(id)
+        .start(id, message)
         .withParentId(parentId)
         .withTime(eventTime)
-        .withMessage(message)
         .build()
 }
 
@@ -59,12 +59,9 @@ fun createFinishEvent(
     result: com.intellij.build.events.EventResult
 ): com.intellij.build.events.FinishEvent {
     return BuildEvents.getInstance()
-        .finish()
-        .withStartId(id)
+        .finish(id, message, result)
         .withParentId(parentId)
         .withTime(eventTime)
-        .withMessage(message)
-        .withResult(result)
         .build()
 }
 
@@ -80,18 +77,17 @@ fun createFileMessageEvent(
     filePosition: FilePosition
 ): MessageEvent {
     return BuildEvents.getInstance()
-        .fileMessage()
+        .fileMessage(message, kind, filePosition)
         .withParentId(parentId)
-        .withKind(kind)
         .withGroup(group)
-        .withMessage(message)
         .withDescription(detailedMessage)
-        .withFilePosition(filePosition)
         .build()
 }
 
 /**
  * 创建 OutputBuildEvent
+ *
+ * 261 用 [ProcessOutputType] 表达 stdout / stderr。
  */
 fun createOutputBuildEvent(
     parentId: Any,
@@ -99,8 +95,8 @@ fun createOutputBuildEvent(
     stdOut: Boolean
 ): com.intellij.build.events.BuildEvent {
     return BuildEvents.getInstance()
-        .output()
+        .output(message)
         .withParentId(parentId)
-        .withMessage(message)
+        .withOutputType(if (stdOut) ProcessOutputType.STDOUT else ProcessOutputType.STDERR)
         .build()
 }
