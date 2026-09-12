@@ -7,7 +7,6 @@ plugins {
 }
 
 // 运行/构建（移植自 intellij-ide modules/ide/run）：命令与程序运行配置、构建事件解析、任务执行。
-// 暂未纳入 debugger/runconfig（CjDebugRunner*，依赖尚未移植的 ide:debugger-proto）。
 val devEcoHome = providers.environmentVariable("DEVECO_HOME")
     .orElse(providers.gradleProperty("devEcoHome"))
 val syncPlatformVersion = providers.gradleProperty("devecoSyncPlatformVersion")
@@ -42,6 +41,9 @@ dependencies {
     implementation(project(":modules:domain:project-model"))
     implementation(project(":modules:ide:ux"))
     implementation(project(":modules:ide:base"))
+    implementation(project(":modules:ide:debugger-api"))
+    implementation(project(":modules:ide:debugger-dap"))
+    implementation(project(":modules:ide:debugger-proto"))
 
     compileOnly(cangjieForIdeJars)
 
