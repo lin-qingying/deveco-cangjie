@@ -1012,6 +1012,12 @@
         <postSync
             implementation="org.cangnova.cangjie.deveco.bridge.hostsync.DevecoCangjiePostSync"
             order="last"/>
+        <!-- 仓颉 UI 语法显示映射（EP 声明于 ohos-project-model jar 的 META-INF/project-model.xml）：
+             Project Structure 语言列 = UISyntax.getUISyntaxDisplayName(module.language)，
+             内置映射只有 ets/js/hml/java，"Cangjie" 查不到会 fallback 显示 "eTS"。
+             注册本 EP 后语言列正确显示 "Cangjie"，并修正源码目录推导（src/main/cangjie）。 -->
+        <commonUISyntax
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.DevecoCangjieCommonUiSyntax"/>
     </extensions>
 
     <!-- ===== 宿主新建项目向导：仓颉模板（对标官方 project-mgmt templateProvider + renderInitTemplate ×6；
