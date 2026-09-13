@@ -27,6 +27,7 @@ import com.intellij.notification.NotificationType
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.coroutines.resume
 import org.cangnova.cangjie.macro.analysis.MacroExpansionBackgroundTask
 import org.cangnova.cangjie.macro.compiler.MacroDeclarationLocator
 import org.cangnova.cangjie.macro.messages.CangJieMacroBundle
@@ -62,7 +63,19 @@ internal class MacroPipelineCoordinatorImpl(
         private const val KEY_EXPANSION_ANALYSIS = "cangjie.macro.expansion.analysis.enabled"
     }
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    // limitedParallelism(1)：宏管线最多占用 1 个工作线程。曾因协程内阻塞等待智能模式
+    // 占满 Dispatchers.Default 导致创建工程时 UI 冻结（threadDump 全部 worker 停在
+    // waitForSmartMode），限流保证无论管线内部如何等待都不会饿死全局线程池。
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+
+    /** 增量管线待处理文件（pendingLock 保护；单飞协程整批消费） */
+    private val pendingChangedFiles = LinkedHashSet<VirtualFile>()
+
+    /** 增量管线是否已有协程在跑（pendingLock 保护） */
+    @Volatile
+    private var incrementalPipelineRunning = false
+
+    private val pendingLock = Any()
 
     /** 保证同一时刻只有一个编译任务执行 */
     private val compilationMutex = Mutex()
@@ -90,8 +103,8 @@ internal class MacroPipelineCoordinatorImpl(
         fullPipelineJob = scope.launch {
             LOG.info("全量管线启动: 编译=${autoCompile}, 展开=${expansionAnalysis}")
 
-            // 等待索引完成，避免 Stub 访问时出现 Outdated stub 异常
-            DumbService.getInstance(project).waitForSmartMode()
+            // 等待索引完成，避免 Stub 访问时出现 Outdated stub 异常（挂起等待，不占线程）
+            awaitSmartMode()
 
             // 编译阶段
             if (autoCompile) {
@@ -124,46 +137,97 @@ internal class MacroPipelineCoordinatorImpl(
         val expansionAnalysis = isExpansionAnalysisEnabled()
         if (!autoCompile && !expansionAnalysis) return
 
-        scope.launch {
-            LOG.info("增量管线启动: ${changedFiles.size} 个文件变更, 编译=${autoCompile}, 展开=${expansionAnalysis}")
+        // 单飞 + 批次合并：变更文件先合并进 pending 集合，已有管线协程会整批取走处理；
+        // 仅在无协程运行时才启动新的。模板渲染一次写入多个 .cj 文件（每文件可能触发
+        // 两个 VFS 事件）时，避免为每个事件各启动一个协程占满线程池。
+        synchronized(pendingLock) {
+            pendingChangedFiles.addAll(changedFiles)
+            if (incrementalPipelineRunning) return
 
-            // 等待索引完成，避免 Stub 访问时出现 Outdated stub 异常
-            DumbService.getInstance(project).waitForSmartMode()
+            incrementalPipelineRunning = true
+            scope.launch {
+                try {
+                    while (true) {
+                        // 取整批（与退出置位同一临界区：取到空批时原子释放运行标志，
+                        // 此后新到的事件会启动新协程，无丢失、无死锁）
+                        val batch = synchronized(pendingLock) {
+                            if (pendingChangedFiles.isEmpty()) {
+                                incrementalPipelineRunning = false
+                                null
+                            } else {
+                                val snapshot = pendingChangedFiles.toList()
+                                pendingChangedFiles.clear()
+                                snapshot
+                            }
+                        } ?: break
 
-            // 区分宏源文件和普通文件
-            val macroPackageDirs = getMacroPackageDirs()
-            val (macroSourceFiles, normalFiles) = partitionMacroSourceFiles(changedFiles, macroPackageDirs)
+                        LOG.info("增量管线启动: ${batch.size} 个文件变更, 编译=${autoCompile}, 展开=${expansionAnalysis}")
 
-            if (macroSourceFiles.isNotEmpty()) {
-                // 宏源文件变更：尝试重编译 → 全项目展开
-                LOG.info("检测到 ${macroSourceFiles.size} 个宏源文件变更")
+                        // 等待索引完成，避免 Stub 访问时出现 Outdated stub 异常
+                        // （挂起等待，不占线程；曾因阻塞等待占满 Dispatchers.Default 冻结 IDE）
+                        awaitSmartMode()
 
-                if (autoCompile) {
-                    val compilationService = MacroCompilationService.getInstance(project)
-                    if (compilationService.isAvailable()) {
-                        val compiled = executeCompilation(forceRecompile = true)
-                        if (!compiled) {
-                            LOG.warn("宏重编译失败，LspMacroServer 引擎仍可继续展开")
+                        // 区分宏源文件和普通文件
+                        val macroPackageDirs = getMacroPackageDirs()
+                        val (macroSourceFiles, normalFiles) = partitionMacroSourceFiles(batch, macroPackageDirs)
+
+                        if (macroSourceFiles.isNotEmpty()) {
+                            // 宏源文件变更：尝试重编译 → 全项目展开
+                            LOG.info("检测到 ${macroSourceFiles.size} 个宏源文件变更")
+
+                            if (autoCompile) {
+                                val compilationService = MacroCompilationService.getInstance(project)
+                                if (compilationService.isAvailable()) {
+                                    val compiled = executeCompilation(forceRecompile = true)
+                                    if (!compiled) {
+                                        LOG.warn("宏重编译失败，LspMacroServer 引擎仍可继续展开")
+                                    }
+                                } else {
+                                    LOG.info("宏编译服务不可用，跳过编译阶段")
+                                }
+                            }
+
+                            if (expansionAnalysis) {
+                                MacroExpansionService.getInstance(project).clearCache()
+                                MacroPsiExpansionService.getInstance(project).clearCache()
+                                MacroExpansionBackgroundTask.runForProject(project)
+                            }
+                        } else if (normalFiles.isNotEmpty() && expansionAnalysis) {
+                            // 普通文件变更：确保宏动态库就绪后展开变更文件
+                            if (autoCompile) {
+                                ensureMacroLibsReady()
+                            }
+                            MacroExpansionBackgroundTask.runForFiles(project, normalFiles)
                         }
-                    } else {
-                        LOG.info("宏编译服务不可用，跳过编译阶段")
+
+                        LOG.info("增量管线完成")
                     }
+                } catch (e: CancellationException) {
+                    synchronized(pendingLock) {
+                        // 协程被取消（如服务销毁）：释放运行标志，让后续事件可重新调度
+                        incrementalPipelineRunning = false
+                    }
+                    throw e
                 }
-
-                if (expansionAnalysis) {
-                    MacroExpansionService.getInstance(project).clearCache()
-                    MacroPsiExpansionService.getInstance(project).clearCache()
-                    MacroExpansionBackgroundTask.runForProject(project)
-                }
-            } else if (normalFiles.isNotEmpty() && expansionAnalysis) {
-                // 普通文件变更：确保宏动态库就绪后展开变更文件
-                if (autoCompile) {
-                    ensureMacroLibsReady()
-                }
-                MacroExpansionBackgroundTask.runForFiles(project, normalFiles)
             }
+        }
+    }
 
-            LOG.info("增量管线完成")
+    /**
+     * 挂起等待项目退出 dumb mode（协程挂起让出工作线程，不阻塞）。
+     *
+     * 不要替换为阻塞式 [DumbService.waitForSmartMode]：它以 CountDownLatch 占住
+     * 工作线程，与"每事件一协程"叠加时会耗尽 Dispatchers.Default——实测创建
+     * 纯仓颉工程时 16 个 worker 全部停在 waitForSmartMode，宿主工程打开的模态
+     * 任务无线程可用，UI 冻结（日志刷 Thread pool exhaustion）。
+     */
+    private suspend fun awaitSmartMode() {
+        val dumbService = DumbService.getInstance(project)
+        if (project.isDisposed || !dumbService.isDumb) return
+        suspendCancellableCoroutine { continuation ->
+            dumbService.runWhenSmart {
+                if (continuation.isActive) continuation.resume(Unit)
+            }
         }
     }
 
