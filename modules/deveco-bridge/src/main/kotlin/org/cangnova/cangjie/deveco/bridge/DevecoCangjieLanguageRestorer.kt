@@ -110,6 +110,19 @@ class DevecoCangjieLanguageRestorer : BulkFileListener {
                     } catch (t: Throwable) {
                         LOG.warn("DevecoCangjie restore language failed: ${project.name}", t)
                     }
+                    // 工作区实体补挂：宿主同步的 workspace 更新会移除 CJPM 链创建的仓颉模块
+                    // 实体（实机日志两次 syncProject 均为 "New module detected, creating" 即此），
+                    // 实体一丢，.cj 文件脱离带 stdlib 依赖的仓颉模块，import std 解析失效。
+                    // 与语言补写共用同一事件源与多轮时序；CjWorkspaceModelSync 为幂等增量
+                    // （内容未变跳过，实测 ~80ms），fallback 基线（impl=null）不进入本流程。
+                    try {
+                        if (!project.isDisposed) {
+                            org.cangnova.cangjie.project.service.CjProjectsService
+                                .getInstance(project).refreshProject()
+                        }
+                    } catch (t: Throwable) {
+                        LOG.warn("DevecoCangjie workspace re-sync failed: ${project.name}", t)
+                    }
                 }
             }
         }
