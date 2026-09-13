@@ -1,0 +1,1 @@
+{"version":3,"file":"cangjie-har-plugin.js","sourceRoot":"","sources":["cangjie-har-plugin.ts"],"names":[],"mappings":";AAAA;;;;;;GAMG;;;AAGH,+DAAwD;AAExD;;;;GAIG;AACH,MAAa,gBAAiB,SAAQ,uCAAiB;IAGrD,YAAY,SAAoB;QAC9B,KAAK,CAAC,SAAS,CAAC,CAAC;QACjB,IAAI,CAAC,SAAS,GAAG,SAAS,CAAC;IAC7B,CAAC;IAED,KAAK,CAAC,gBAAgB;QACpB,MAAM,IAAI,CAAC,SAAS,EAAE,CAAC;IACzB,CAAC;CACF;AAXD,4CAWC"}

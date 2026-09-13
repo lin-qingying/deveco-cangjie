@@ -1,0 +1,1 @@
+{"version":3,"file":"compile-cangjie.js","sourceRoot":"","sources":["compile-cangjie.ts"],"names":[],"mappings":";AAAA;;;;;;GAMG;;;AAGH,6DAAsD;AACtD,yEAAkE;AAElE;;;;GAIG;AACH,MAAa,cAAe,SAAQ,iDAAsB;IACxD,YAAY,WAA8B;QACxC,KAAK,CAAC,WAAW,EACf,EAAC,GAAG,qCAAgB,CAAC,eAAe,EAAE,IAAI,EAAE,GAAG,qCAAgB,CAAC,eAAe,CAAC,IAAI,EAAE,EAAC,CAAC,CAAC;IAC7F,CAAC;CACF;AALD,wCAKC"}

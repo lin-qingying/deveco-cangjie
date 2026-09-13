@@ -207,6 +207,14 @@ tasks {
         from(layout.projectDirectory.dir("templates")) {
             into(pluginName.map { "$it/lib/templates" })
         }
+        // hvigor 仓颉构建支撑包（@ohos/cangjie-build-support，对标官方 sdk-mgmt 的
+        // lib/hvigor/cangjie-build-support）：DevEcoCangjieBuildEnvProvider 把该目录写入
+        // 环境变量 DEVECO_HVIGOR_CANGJIE_PLUGIN，hvigorw 据此链接到工程
+        // node_modules/@ohos/cangjie-build-support 并注册 cangjieOptions schema。
+        // 构建方法见 docs/build-cangjie-build-support.md。
+        from(layout.projectDirectory.dir("hvigor/cangjie-build-support")) {
+            into(pluginName.map { "$it/lib/hvigor/cangjie-build-support" })
+        }
     }
 
     // runIde 跑在 fallback 基线沙箱里：语言壳 / 宏 / 运行配置可验证，

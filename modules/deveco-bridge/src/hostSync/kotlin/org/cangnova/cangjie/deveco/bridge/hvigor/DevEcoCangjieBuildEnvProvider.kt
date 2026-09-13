@@ -15,10 +15,12 @@ import java.io.File
  * 不复用官方类、不依赖官方 SDK 管理器：
  * - `DEVECO_CANGJIE_CONFIG_PATH`：IDE 配置目录；
  * - `DEVECO_CANGJIE_PLUGIN_ENABLED`：启用标记（hvigor 侧据此加载仓颉构建支撑）；
- * - `DEVECO_HVIGOR_CANGJIE_PLUGIN`：插件内置 hvigor 构建支撑目录（存在时）；
+ * - `DEVECO_HVIGOR_CANGJIE_PLUGIN`：插件内置 hvigor 构建支撑目录（存在时）。hvigorw 会把该
+ *   目录链接到工程 `node_modules/@ohos/cangjie-build-support`，从而注册 `cangjieOptions` schema；
  * - `DEVECO_CANGJIE_SDK_PATH`：仓颉 SDK 路径。解析顺序为 `DEVECO_CANGJIE_SDK_PATH` 环境变量
  *   显式覆盖 → 工具链 `CjSdkDiscoverer`/`CjSdkDetector`（移植自 intellij-ide）发现的有效 SDK；
- *   解析不到则不注入。
+ *   解析不到则不注入；
+ * - `CANGJIE_{COMPATIBLE,HARMONY,OPEN_HARMONY}_SDK_PATH`：IDE system property 透传（官方同款）。
  */
 class DevEcoCangjieBuildEnvProvider : HvigorExtendEnvProvider {
     override fun getExtendEnvs(): Map<String, String> {
@@ -28,8 +30,22 @@ class DevEcoCangjieBuildEnvProvider : HvigorExtendEnvProvider {
 
         pluginBuildSupportDir()?.let { envs[KEY_HVIGOR_CANGJIE_PLUGIN] = it.path }
         locateCangjieSdk()?.let { envs[KEY_CANGJIE_SDK_PATH] = it.path }
+        collectSdkLocationProperties(envs)
 
         return envs
+    }
+
+    /**
+     * 与官方 `CangjieBuildEnvImpl` 对齐：把 IDE 侧以 system property 记录的仓颉 SDK 定位
+     * 透传给 hvigor 构建进程（hvigor 侧 `cangjie-sdk-info` 的定位链优先读这些环境变量）。
+     * property 未设置时不注入。
+     */
+    private fun collectSdkLocationProperties(envs: MutableMap<String, String>) {
+        SDK_LOCATION_PROPERTIES.forEach { (property, envName) ->
+            System.getProperty(property)
+                ?.takeIf { it.isNotBlank() }
+                ?.let { envs[envName] = it.trim() }
+        }
     }
 
     /** 插件内置的 hvigor 构建支撑目录：`<plugin>/lib/hvigor/cangjie-build-support`。 */
@@ -60,5 +76,12 @@ class DevEcoCangjieBuildEnvProvider : HvigorExtendEnvProvider {
         const val KEY_PLUGIN_ENABLED = "DEVECO_CANGJIE_PLUGIN_ENABLED"
         const val KEY_HVIGOR_CANGJIE_PLUGIN = "DEVECO_HVIGOR_CANGJIE_PLUGIN"
         const val KEY_CANGJIE_SDK_PATH = "DEVECO_CANGJIE_SDK_PATH"
+
+        /** IDE system property → hvigor 环境变量（与官方 CangjieBuildEnvImpl 一致）。 */
+        val SDK_LOCATION_PROPERTIES = listOf(
+            "cangjie.compatible.sdk.location" to "CANGJIE_COMPATIBLE_SDK_PATH",
+            "cangjie.harmony.sdk.location" to "CANGJIE_HARMONY_SDK_PATH",
+            "cangjie.openHarmony.sdk.location" to "CANGJIE_OPEN_HARMONY_SDK_PATH",
+        )
     }
 }
