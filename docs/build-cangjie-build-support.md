@@ -1,26 +1,73 @@
-# 构建 @ohos/cangjie-build-support（仓颉 hvigor 插件）
+# 仓颉 hvigor 构建支撑（@ohos/cangjie-build-support）
 
-## 为什么要它
+## 问题现象
 
-DevEco 的 hvigor 侧对仓颉的支持是**动态**的：
+仓颉工程 sync 失败，hvigor 报：
 
-- `tools/hvigor/hvigor-ohos-plugin/src/plugin/hooks/cangjie-register.js` 里
-  `CangjieRegisterService.dealCangjieSchema()` 会
-  `require("@ohos/cangjie-build-support/index")` 并调用 `handleCangjieSchema()`；
-- 该 require 失败时**只打 debug 日志**（静默）；
-- 于是 `build-profile.json5` 的 `cangjieOptions` 不在运行期 schema 里，hvigor 报：
-  `property name must be valid ... propertyName: 'cangjieOptions'`。
+```
+Configuration Error
+  instancePath: 'buildOption',
+  keyword: 'propertyNames',
+  params: { propertyName: 'cangjieOptions' },
+  message: 'property name must be valid',
+  location: '.../entry/build-profile.json5:3:19'
+```
 
-该包**未发布到华为 npm 源**（`repo.harmonyos.com/npm` 返回 404），官方是随插件分发的，
+即 `cangjieOptions` 不在 hvigor 运行期 schema 里。根因是 DevEco 的 hvigor 对仓颉支持是
+**动态注册**的：
+
+- `tools/hvigor/hvigor-ohos-plugin/src/plugin/hooks/cangjie-register.js` 的
+  `CangjieRegisterService.dealCangjieSchema()` 会 `require("@ohos/cangjie-build-support/index")`
+  并调用 `handleCangjieSchema()` 注册 schema；
+- 该 require **失败时只打 debug 日志**（静默），于是 schema 缺失；
+- `tools/hvigor/hvigor-ohos-plugin/package.json` 里本就声明了依赖
+  `"@ohos/cangjie-build-support": "5.1.2"`——**本机 DevEco 安装未随附该包**
+  （真实安装与 `.host` 副本的 `hvigor-ohos-plugin/node_modules/@ohos/` 下都没有），
+  该包由**官方仓颉插件安装时投放**，本机未装官方仓颉插件故缺失。
+
+## hvigor 侧的两条启用路径
+
+实测（2026-09-13，工程 `MyApplication8`，`.host` 宿主副本）确认有**两条独立通路**，
+只要命中其一，`cangjieOptions` 校验即可通过：
+
+| 路径 | 前提 | 说明 |
+|---|---|---|
+| **A. 动态注册** | `@ohos/cangjie-build-support` 落在 `cangjie-register.js` 的 require 解析链上 | `require` 从 `<IDE>/tools/hvigor/hvigor-ohos-plugin/src/plugin/hooks/` 逐级上溯，故安装到 `<IDE>/tools/hvigor/hvigor-ohos-plugin/node_modules/@ohos/`（或 `<IDE>/tools/hvigor/node_modules/@ohos/`） |
+| **B. 插件环境注入** | 环境变量 `DEVECO_CANGJIE_PLUGIN_ENABLED=true` | 由 deveco 的 `DevEcoCangjieBuildEnvProvider` 注入，**无需包**即可通过校验 |
+
+> `hvigorw.js` 里的 `A()` 逻辑（消费 `CANGJIE_BUILD_SUPPORT_PATH` / `DEVECO_CANGJIE_PATH` /
+> `DEVECO_HVIGOR_CANGJIE_PLUGIN`）作用是**把包链接到工程 `node_modules/@ohos/`**。实测该路径
+> 在「IDE 直接调用 `<IDE>/tools/hvigor/bin/hvigorw.js`」场景下**不改变 require 起点**
+> （require 仍从 IDE 目录解析），所以指望它单独生效并不可靠——路径 B 才是插件可用的正解。
+
+## deveco 侧实现（已提交）
+
+**环境注入**：`com.huawei.deveco.hvigor` / `extendEnvProvider`
+→ `org.cangnova.cangjie.deveco.bridge.hvigor.DevEcoCangjieBuildEnvProvider`
+（对标官方 `sdk-mgmt` 的 `CangjieBuildEnvImpl`），注入：
+
+| 变量 | 值 |
+|---|---|
+| `DEVECO_CANGJIE_CONFIG_PATH` | `PathManager.getConfigPath()` |
+| `DEVECO_CANGJIE_PLUGIN_ENABLED` | `true` |
+| `DEVECO_HVIGOR_CANGJIE_PLUGIN` | `<plugin>/lib/hvigor/cangjie-build-support`（目录存在时） |
+| `DEVECO_CANGJIE_SDK_PATH` | 环境变量覆盖 → 工具链 `CjSdkDiscoverer`/`CjSdkDetector` 发现的有效 SDK |
+| `CANGJIE_COMPATIBLE_SDK_PATH` / `CANGJIE_HARMONY_SDK_PATH` / `CANGJIE_OPEN_HARMONY_SDK_PATH` | 对应 IDE system property 透传（官方同款） |
+
+**包分发**：`product/hvigor/cangjie-build-support`（本包构建产物）经
+`product/build.gradle.kts` 的 `prepareSandbox` spec 打包到
+`cangjie-deveco/lib/hvigor/cangjie-build-support`（对标官方插件的 `lib/hvigor/cangjie-build-support`）。
+
+## 构建本包（Windows，使用 DevEco 自带 node/npm）
+
+该包**未发布到华为 npm 源**（`repo.harmonyos.com/npm` 返回 404），官方随插件分发，
 因此需要自行构建。源码位于上游镜像：
 
 ```
 external/cangjie_deveco_plugins/build-support/   （name: @ohos/cangjie-build-support, version: 5.1.3）
 ```
 
-> 注意：镜像目录**只读**，必须复制到临时目录再构建。
-
-## 构建步骤（Windows，使用 DevEco 自带 node/npm）
+> 镜像目录**只读**，必须复制到临时目录再构建。
 
 ```powershell
 $node = "<IDE>\tools\node"                    # 例如 .host/devEco-studio/tools/node
@@ -37,16 +84,18 @@ Pop-Location
 ```
 
 产物：`index.js` / `index.d.ts` / `src/**` / `res/*.json`（`res/` 是 schema 数据，必须一起部署）。
+放到仓库 `product/hvigor/cangjie-build-support/` 即可随插件打包。
 
-## 安装位置
+## 手工兜底（仅用于无插件的排障）
 
-放到 hvigor-ohos-plugin 的 node_modules 下，使 `cangjie-register.js` 的 require 能命中：
+若临时需要在**不经插件**的情况下排障，可把包覆盖安装到 IDE 侧（**需管理员权限**，
+`C:\Program Files\...` 普通用户只读）：
 
 ```
 <IDE>/tools/hvigor/hvigor-ohos-plugin/node_modules/@ohos/cangjie-build-support/
 ```
 
-或者运行仓库脚本（含 tools/sdk 补齐）：
+或运行仓库脚本（含 `.host` 的 tools/sdk 补齐）：
 
 ```powershell
 pwsh tools/setup-host-cangjie-sync-env.ps1
@@ -55,23 +104,50 @@ pwsh tools/setup-host-cangjie-sync-env.ps1
 ## 验证
 
 ```powershell
-# 必须停掉旧 daemon，否则沿用旧环境
+# 必须停掉旧 daemon，否则沿用旧环境/旧模块
 & "<IDE>\tools\node\node.exe" "<IDE>\tools\hvigor\bin\hvigorw.js" --stop-daemon
 
-# 在工程目录执行（IDE 会自行设置 DEVECO_SDK_HOME，手工验证时需自行指定）
+# 在工程目录执行（IDE 会自行设置 DEVECO_SDK_HOME；手工验证时需自行指定）
 $env:DEVECO_SDK_HOME = "<IDE>\sdk"
+$env:DEVECO_CANGJIE_PLUGIN_ENABLED = "true"        # 路径 B
 & "<IDE>\tools\node\node.exe" "<IDE>\tools\hvigor\bin\hvigorw.js" --sync -p product=default --analyze=normal --parallel --incremental
 ```
 
 判读：
-- 仍报 `cangjieOptions property name must be valid` → 第 3 层（本包）未生效；
-- 报 `Unable to find the following components: cangjie:<api>` → 本包已生效，但 **SDK 侧缺
-  与工程 compileSdkVersion 匹配的 cangjie 组件**（要求目录内有 `oh-uni-package.json`，
-  DevEco SDK Manager / 官方插件负责安装）；
-- 通过则输出 sync 成功。
+
+| 输出 | 含义 |
+|---|---|
+| `property name must be valid ... cangjieOptions` | 两条路径都没命中（包缺失且未注入 `DEVECO_CANGJIE_PLUGIN_ENABLED`） |
+| `Unable to find the following components: cangjie:<api>` | schema 已就绪 ✓，但 **SDK 侧缺与工程 compileSdkVersion 匹配的 cangjie 组件**（要求目录内有 `oh-uni-package.json`，由 DevEco SDK Manager / 官方插件安装） |
+| sync 成功 | 全链路通 |
+
+## 实测记录（2026-09-13）
+
+| # | IDE 侧包 | 工程侧包 | `DEVECO_CANGJIE_PLUGIN_ENABLED` | daemon | 结果 |
+|---|---|---|---|---|---|
+| 1 | 有 | — | 未设 | 有 | **成功**（上一轮：装包后前进到 `cangjie:26`） |
+| 2 | 无 | 无 | 未设 | 有 | 失败（cangjieOptions） |
+| 3 | 无 | 有 | 未设 | 有 | 失败 |
+| 4 | 无 | 有 | 未设 | `--no-daemon` | 失败 |
+| 5 | 有 | 有 | 未设 | `--no-daemon` | 失败 |
+| 6 | 有 | 无（移走） | **设** | 有 | **成功**（`cangjie:26`） |
+| 7 | 无 | 无 | **设** | 有 | **成功**（`cangjie:26`） |
+
+结论：**注入 `DEVECO_CANGJIE_PLUGIN_ENABLED=true` 即可通过 schema 校验**；
+`--no-daemon` 与未注入该变量是此前失败的两大原因。
+
+> 隔离实验提示：hvigor daemon 会缓存模块与进程环境。`--stop-daemon` 可能报
+> `process pid N is not a hvigor daemon / Stopped 0 daemon`，此时旧 daemon 可能仍在复用，
+> 导致结果不可信；必要时先确认无残留 node 进程再测。
 
 ## 已知坑
 
-- hvigor daemon 缓存进程环境：改环境变量后必须 `--stop-daemon`。
+- **IDE 安装目录只读**：`C:\Program Files\Huawei\DevEco Studio\` 下 `tools/`、`plugins/`
+  对普通用户均不可写（`touch` 失败），因此**插件无法自动把包投放进 IDE 的 hvigor 目录**——
+  这也是采用路径 B（环境变量）的原因。
+- **hvigor daemon 缓存进程环境**：改环境变量后必须 `--stop-daemon`。
 - 该包运行期会深引用 `@ohos/hvigor/src/**` 与 `@ohos/hvigor-ohos-plugin/src/**`
-  （IDE 自带包），因此安装位置必须落在 IDE 的 hvigor 目录树内。
+  （IDE 自带包），因此**手工安装**位置必须落在 IDE 的 hvigor 目录树内。
+- 遗留：`Unable to find the following components: cangjie:26` 属 **SDK 组件供应问题**——
+  本机只有 `~/.cangjie-sdk/5.0/cangjie`（apiVersion 15，DevEco 5.0 时代），而工程
+  `compileSdkVersion` 为 26。需经 DevEco SDK Manager / 官方插件安装匹配版本组件。

@@ -652,3 +652,32 @@ plugin.xml 含 templateProvider + renderInitTemplate ×6 ✓；描述符校验�
 `docs/build-cangjie-build-support.md`（构建与验证说明）。
 **插件侧待办**：随插件分发/安装 `@ohos/cangjie-build-support`；实现 hvigor 环境注入
 （DEVECO_CANGJIE_HOME 等，对应官方 `CangjieBuildEnvImpl`）与 SDK 组件管理对接。
+
+### 2026-09-13 · 第 ③ 层收口：hvigor 仓颉构建支撑分发 + 机制定论
+
+上一轮定位「`@ohos/cangjie-build-support` 缺失 → `cangjieOptions` schema 未注册」，
+本轮完成**插件侧修复**并**实测定论启用机制**（提交 `0027850`）：
+
+- **包分发（已完成）**：从上游镜像 `build-support` 源码 tsc 构建 5.1.3，纳入
+  `product/hvigor/cangjie-build-support`，经 `prepareSandbox` 打包到
+  `<plugin>/lib/hvigor/cangjie-build-support`（对标官方 sdk-mgmt 同路径）。
+  验证：zip 内该目录 354 条目、模板 302 条目、描述符校验 297 引用全命中。
+- **环境注入（已完成）**：`DevEcoCangjieBuildEnvProvider`
+  （`com.huawei.deveco.hvigor` / `extendEnvProvider`，对标官方 `CangjieBuildEnvImpl`）
+  注入 `DEVECO_CANGJIE_CONFIG_PATH` / `DEVECO_CANGJIE_PLUGIN_ENABLED=true` /
+  `DEVECO_HVIGOR_CANGJIE_PLUGIN` / `DEVECO_CANGJIE_SDK_PATH`；本轮补齐
+  `CANGJIE_{COMPATIBLE,HARMONY,OPEN_HARMONY}_SDK_PATH`（IDE system property 透传）。
+- **机制定论（7 组对照实测）**：hvigor 侧有两条独立通路——
+  **A** 包落在 `cangjie-register.js` 的 require 解析链上
+  （`<IDE>/tools/hvigor/hvigor-ohos-plugin/node_modules/@ohos/`）；
+  **B** 注入 `DEVECO_CANGJIE_PLUGIN_ENABLED=true`（**无需包**）。
+  **注入 B 即可让 `cangjieOptions` 校验通过**；此前失败的两大主因是**漏注入该变量**与
+  使用 `--no-daemon`。`hvigorw.js` 的 `A()`（消费 `DEVECO_HVIGOR_CANGJIE_PLUGIN` 等）
+  只把包 link 到**工程** `node_modules/@ohos/`，实测**不改变** IDE 直调 hvigorw.js 时的
+  require 起点，故不可单独依赖。
+- **硬约束**：IDE 安装目录（`C:\Program Files\...\tools`、`plugins`）对普通用户**只读**
+  → 插件无法把包投放进 IDE 的 hvigor 目录 → **环境变量路径 B 是插件唯一可用正解**。
+- **剩余（环境侧，非插件）**：`Unable to find the following components: cangjie:26` ——
+  本机仅 `~/.cangjie-sdk/5.0/cangjie`（apiVersion 15，DevEco 5.0 时代），工程
+  `compileSdkVersion` 为 26，需经 DevEco SDK Manager / 官方插件安装匹配版本组件。
+- 文档：`docs/build-cangjie-build-support.md` 重写（含启用路径表 + 实测矩阵 + 判读表）。
