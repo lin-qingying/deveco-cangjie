@@ -140,6 +140,36 @@ $env:DEVECO_CANGJIE_PLUGIN_ENABLED = "true"        # 路径 B
 > `process pid N is not a hvigor daemon / Stopped 0 daemon`，此时旧 daemon 可能仍在复用，
 > 导致结果不可信；必要时先确认无残留 node 进程再测。
 
+## SDK 组件定位（`Unable to find the following components: cangjie:<api>`）
+
+schema 就绪后若报此错，说明 hvigor 已加载仓颉构建支撑，但**没定位到仓颉 SDK 目录**。
+
+**hvigor 侧定位链**（`cangjie-build-support/src/sdk/cangjie-sdk-info.ts`，HarmonyOS 分支）：
+
+1. `CANGJIE_COMPATIBLE_SDK_PATH` ?? `CANGJIE_HARMONY_SDK_PATH` ?? `DEVECO_CANGJIE_PATH` ?? `DEVECO_CANGJIE_HOME`
+2. `DEVECO_CANGJIE_SDK_PATH`（自定义）
+3. `%USERPROFILE%/.cangjie-sdk/<CURRENT_IDE_VERSION>/cangjie`
+
+任一命中即用。判定条件是**目录存在且含 `uni-package.json` 或 `oh-uni-package.json`**，
+**不校验 apiVersion**（apiVersion 只作为组件 map 的 key 传入）。因此指向机器上已安装的
+任意版本仓颉 SDK 即可满足工程的 `compileSdkVersion`，无需版本号对齐。
+
+**关键坑**：第 3 步的 `CURRENT_IDE_VERSION` 取自**工程** `hvigor-config.json5` 的
+`modelVersion` 前两段（`"26.0.0"` → `"26.0"`），**不是 DevEco 的版本**；而 DevEco 实际
+安装目录常是别的名字（本机为 `5.0`）→ 于是报 `cangjie:26`。
+
+**deveco 的修复**（`DevEcoCangjieBuildEnvProvider.locateCangjieSdk()`，命中上面第 2 步）：
+
+1. `DEVECO_CANGJIE_SDK_PATH` 环境变量显式覆盖；
+2. `%USERPROFILE%/.cangjie-sdk/<IDE 短版本>/cangjie`；缺失时**回退扫描 `.cangjie-sdk`
+   下任意版本目录**（因为 hvigor 按工程 modelVersion 取版本，可能与 IDE 短版本不同）；
+3. 工具链 `CjSdkDiscoverer` 兜底——注意其 `discoverSdkPaths` 只搜 `~/.cangjie`、
+   `~/cangjie`、`~/.local/cangjie`、`~/sdk/cangjie`，**不含 `.cangjie-sdk`**，
+   所以第 2 步不可省。
+
+**实测**：手工注入 `DEVECO_CANGJIE_SDK_PATH=~/.cangjie-sdk/5.0/cangjie` 后，同步**不再报
+`cangjie:26`**，进入实际构建阶段（21 分钟未失败；修复前 8 秒即失败）。
+
 ## 已知坑
 
 - **IDE 安装目录只读**：`C:\Program Files\Huawei\DevEco Studio\` 下 `tools/`、`plugins/`
@@ -148,6 +178,6 @@ $env:DEVECO_CANGJIE_PLUGIN_ENABLED = "true"        # 路径 B
 - **hvigor daemon 缓存进程环境**：改环境变量后必须 `--stop-daemon`。
 - 该包运行期会深引用 `@ohos/hvigor/src/**` 与 `@ohos/hvigor-ohos-plugin/src/**`
   （IDE 自带包），因此**手工安装**位置必须落在 IDE 的 hvigor 目录树内。
-- 遗留：`Unable to find the following components: cangjie:26` 属 **SDK 组件供应问题**——
-  本机只有 `~/.cangjie-sdk/5.0/cangjie`（apiVersion 15，DevEco 5.0 时代），而工程
-  `compileSdkVersion` 为 26。需经 DevEco SDK Manager / 官方插件安装匹配版本组件。
+- **已解决**：`Unable to find the following components: cangjie:26` 见上节「SDK 组件定位」
+  ——hvigor 虽按工程 `modelVersion` 推导目录名（如 `26.0`），但实际**不校验 apiVersion**，
+  插件注入 DevEco 管理目录（本机 `~/.cangjie-sdk/5.0/cangjie`）即可通过。
