@@ -143,7 +143,9 @@ internal class CjSdkDiscovererImpl : CjSdkDiscoverer {
         val paths = mutableListOf<Path>()
         val userHome = System.getProperty("user.home") ?: return paths
 
-        listOf(".cangjie", "cangjie", ".local/cangjie", "sdk/cangjie").forEach { subPath ->
+        // `.cangjie-sdk` 是 DevEco SDK Manager 的管理目录（<版本>/cangjie 布局），
+        // 必须覆盖（CjSdkDiscovererImpl 原版缺失，导致 DevEco 下自动发现永远落空）。
+        listOf(".cangjie", "cangjie", ".local/cangjie", "sdk/cangjie", ".cangjie-sdk").forEach { subPath ->
             paths.addAll(searchSdkPaths(Paths.get(userHome, subPath), recursive = true, maxDepth = 2))
         }
 

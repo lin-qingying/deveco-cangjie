@@ -24,16 +24,15 @@ import java.util.concurrent.atomic.AtomicReference
  *    不经过任何 sync EP，也不广播 syncSucceed —— syncModule 写入的
  *    language=Cangjie 被覆盖回 ArkTS，Project Structure 语言列随之显示错误。
  *
- * 修复：监听工程模型相关文件（模块 build-profile.json5 / hvigor projectOutput.json）
- * 变更，防抖后多轮（800ms/2500ms/5500ms，幂等）触发补写，覆盖"宿主裸重建先于/
- * 后于补写"两种赛跑时序。补写本体在 hostSync 源集
- * （DevecoCangjieLanguageWritebackImpl），仅 DevEco 宿主下存在。
+ * 修复：镜像宿主 ProjectFileListener 的判定范围（任何 .json/.json5 变更，排除
+ * build/oh_modules/node_modules 等目录与 lock 文件——裸重建正是由这些事件触发），
+ * 防抖后多轮（1s/3s/6s/12s/25s，幂等）触发补写，覆盖"宿主裸重建先于/后于补写"
+ * 的赛跑时序。补写本体在 hostSync 源集（DevecoCangjieLanguageWritebackImpl），
+ * 仅 DevEco 宿主下存在。
  */
 class DevecoCangjieLanguageRestorer : BulkFileListener {
     override fun after(events: MutableList<out VFileEvent>) {
-        val relevant = events.any { e ->
-            e.path.endsWith("build-profile.json5") || e.path.endsWith("projectOutput.json")
-        }
+        val relevant = events.any { e -> isRelevantPath(e.path) }
         if (!relevant) {
             return
         }
@@ -50,7 +49,32 @@ class DevecoCangjieLanguageRestorer : BulkFileListener {
         private val pendingRound = AtomicReference<java.util.concurrent.ScheduledFuture<*>?>(null)
 
         /** 多轮补写延迟（毫秒）：抗宿主重建与补写的时序赛跑。 */
-        private val RESTORE_DELAYS_MS = longArrayOf(800, 2500, 5500)
+        private val RESTORE_DELAYS_MS = longArrayOf(1_000, 3_000, 6_000, 12_000, 25_000)
+
+        /** 镜像宿主 ProjectFileListener.needSkip 的排除目录（对齐其 getProject/ModuleExcludeDirNames）。 */
+        private val EXCLUDED_DIR_SEGMENTS =
+            listOf("/build/", "/oh_modules/", "/node_modules/", "/.test/", "/.cxx/", "/.preview/")
+
+        /** 镜像宿主 EXCLUDES_FILE_NAME。 */
+        private val EXCLUDED_FILE_NAMES = setOf("package-lock.json", "oh-package-lock.json5")
+
+        /**
+         * 判定是否为可能触发宿主裸重建的文件事件。
+         *
+         * 宿主只对 .json/.json5 的 PSI 变更做 shouldReloadProjectModel 判定；此前的过滤条件
+         * （仅 build-profile.json5/projectOutput.json）实测过窄——同步尾段的裸重建由
+         * oh-package.json5 / module.json5 等其它 json5 写入触发，补写因此错过重置时机。
+         */
+        private fun isRelevantPath(path: String): Boolean {
+            if (!path.endsWith(".json") && !path.endsWith(".json5")) {
+                return false
+            }
+            val name = path.substringAfterLast('/')
+            if (name in EXCLUDED_FILE_NAMES) {
+                return false
+            }
+            return EXCLUDED_DIR_SEGMENTS.none { path.contains(it) }
+        }
 
         /** 供宿主相关组件手动触发补写。 */
         fun scheduleRestore() {
