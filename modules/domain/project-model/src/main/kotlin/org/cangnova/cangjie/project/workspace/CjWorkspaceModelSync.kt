@@ -173,8 +173,12 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
             val mainModule = syncOrCreateMainModule(storage, project)
 
             // 2. 收集现有的子模块
+            // 注意：不按 isCangJieEntitySource 过滤——实机验证（DevEco）中从 workspace
+            // 持久化恢复的实体，其 entitySource 的 externalSystemId 匹配不可靠，导致
+            // 每次同步都视为"新模块"删除重建（实机日志两次 sync 均为 New module
+            // detected）。"${project.name}." 前缀由本类创建、宿主模块无此形态，足以
+            // 特异性识别仓颉工作区子模块。
             val existingModules = storage.entities(ModuleEntity::class.java)
-                .filter { isCangJieEntitySource(it.entitySource) }
                 .filter { it.name.startsWith("${project.name}.") }
                 .associateBy { it.name.substringAfterLast(".") }
 
