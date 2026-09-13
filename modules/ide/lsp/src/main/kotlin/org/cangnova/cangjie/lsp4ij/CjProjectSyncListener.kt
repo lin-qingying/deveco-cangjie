@@ -61,8 +61,15 @@ class CjProjectSyncListener(
             LanguageServerManager.getInstance(project).start("CangJie", options)
 
             LOG.info("LSP server restart requested successfully")
-        } catch (e: Exception) {
-            LOG.error("Failed to restart LSP server", e)
+        } catch (e: Throwable) {
+            // DevEco 宿主未捆绑 lsp4ij 插件：LanguageServerManager 触发 NoClassDefFoundError
+            // （Error 不是 Exception，普通 catch 捕不住，曾每次项目同步 SEVERE 刷屏）。
+            // 此时 LSP 由宿主自身的语言服务框架负责，跳过重启即可。
+            if (e is NoClassDefFoundError) {
+                LOG.info("lsp4ij is not available in this host; skip LSP server restart")
+            } else {
+                LOG.error("Failed to restart LSP server", e)
+            }
         }
     }
 }

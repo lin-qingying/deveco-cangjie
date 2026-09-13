@@ -673,6 +673,23 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
             builder.removeEntity(oldEntity)
         }
 
+        if (existingMainModule == null) {
+            // DevEco 等宿主管线创建的同名模块（外部 entitySource）必须复用：
+            // 上游 createMainModule 直接 addEntity 同名实体会与宿主实体冲突
+            // （SymbolicIdAlreadyExistsException: ModuleId(name=...) already exists），
+            // 导致整次 workspaceModel.update 回滚——stdlib 项目库也随之丢失。
+            // 主模块在本类中仅用作子模块命名前缀（"${parentModule.name}.${module.name}"），
+            // 复用外部实体语义等价，且不与宿主管线抢实体所有权。
+            val externalMainModule = builder.entities(ModuleEntity::class.java)
+                .firstOrNull { it.name == project.name }
+            if (externalMainModule != null) {
+                LOG.info(
+                    "Reusing existing host-provided module as CangJie workspace main module: ${project.name}"
+                )
+                return externalMainModule
+            }
+        }
+
         // 创建新的主模块
         return createMainModule(builder, project)
     }
