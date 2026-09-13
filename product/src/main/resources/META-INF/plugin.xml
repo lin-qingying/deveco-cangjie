@@ -999,6 +999,14 @@
     <!-- ===== 宿主新建项目向导：仓颉模板（对标官方 project-mgmt templateProvider + renderInitTemplate ×6；
          EP 声明于宿主 openharmony 插件 project-mgmt.xml，仅 DevEco 宿主下生效） ===== -->
     <extensions defaultExtensionNs="com.huawei">
+        <!-- 仓颉工程树节点（宿主 EP com.huawei.projectNodeProvider，声明于 openharmony 的
+             project-mgmt jar 内描述符）：在 DevEco 的 Project 视图里把工程/模块节点替换为
+             带仓颉语义的版本，并在模块下挂 <module>/src/main/cangjie 节点。
+             order=first 以优先于宿主自带的 HvigorProjectNodeProvider。
+             对标官方 com.huawei.cangjie.projectmgmt.nodes.CangjieNodeProvider。 -->
+        <projectNodeProvider
+            implementation="org.cangnova.cangjie.deveco.bridge.hostsync.nodes.DevecoCangjieNodeProvider"
+            order="first"/>
         <templateProvider
             implementation="org.cangnova.cangjie.deveco.bridge.hostsync.template.DevecoCangjieTemplateProvider"/>
         <renderInitTemplate
