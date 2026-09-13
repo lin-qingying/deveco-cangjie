@@ -736,3 +736,58 @@ ProjectNode/ModuleNode/SourceNode，全部继承宿主节点）。详见 `docs/d
 默认 2 分钟超时中途杀进程，日志截断在任务列表中段（无 BUILD FAILED/错误输出）；
 判别法 = 日志结尾有无 `BUILD SUCCESSFUL/FAILED`，长构建须显式给 ≥10 分钟超时。
 
+### 2026-09-13 · 纯仓颉模块语言列覆盖缺陷：第二层根因与补写修复（c49032f）
+
+**背景**：1b0736c 补注册 CangJieProjectStructureProviderService 后，MyApplication11/12 语言列
+仍显示 ArkTS——第一层修复只解决工作区模型缺失，本层定位到「写入后又被覆盖」。
+
+**根因证据链（反编译宿主 ohos-project-model jar 实锤）**：
+
+1. **读取端**：`ProjectStructureDialog.getProjectStructureInfo()` → `getModuleInfo()` 遍历
+   `projectModel.getModuleModelList()` → `OhosModuleModel.getLanguage()` → UI 语法显示名。
+   **dialog 不重新建模，直接读 ProjectModelManager 缓存实例**。
+2. **写入端**：deveco `DevecoCangjieSyncModule`（syncModule EP）在 SyncModuleStep 已正确
+   `setLanguage("Cangjie")`（MyApplication11/12 日志实证执行过）。
+3. **覆盖者**：宿主 `ModuleJson5Parser.parserModulesInfo` **无条件 `setLanguage(UISyntax.ETS)`**
+   （字节码连续无分支）；`parserModuleConfig` 有 `src/main/module.json5` 即走
+   parseModuleJson5（=ETS），仅 FA config.json 老路径才用 `getModuleUiSyntax`。
+4. **覆盖时机**：hvigor 同步完成后 `ProjectFileListener` → `ProjectModelLoader.loadModuleModel`
+   **裸重建**（不经任何 sync EP、不广播 syncSucceed）→ language 被重置 ETS。
+   `loadModuleModel` 开头命中 ModuleModelManager 缓存复用同一实例，但 parseModuleJson5
+   仍无条件覆盖 language 字段。日志佐证：syncModule（16:45:54）后无第二轮 EP 执行，
+   dialog（16:47:11）读回 ArkTS。
+5. **官方对齐**：官方 project-mgmt 全源码唯一 language 写入点 = `CangjieModuleSyncImpl:47`
+   （syncModule EP）；CangjieStartupActivity（仅埋点）/CangjieRunBuildListener（仅 build
+   标志重置）均无模型写入 → **官方在此宿主版本上同样被裸重建覆盖（宿主管线缺陷）**。
+   宿主 syncSucceed 监听（OhosSyncDataListener）只在 doSync 链尾广播，裸重建不广播，
+   不适合做补写钩子。
+
+**修复（c49032f，main/hostSync 双源集条件化）**：
+
+- **main 源集** `DevecoCangjieLanguageRestorer`（bulkFileListener EP，纯平台 API，
+  fallback 可加载）：监听 build-profile.json5 / projectOutput.json 变更 → 防抖
+  （新事件取消上轮未执行批次）→ **三轮延迟补写 800/2500/5500ms（幂等）**，覆盖
+  「宿主裸重建先于/后于补写」两种赛跑时序；`Class.forName` 探测 hostSync 实现，
+  fallback 下 ClassNotFoundException 静默跳过。
+- **hostSync 源集** `DevecoCangjieLanguageWritebackImpl`：读 ProjectModelManager 缓存模型
+  逐模块调 `DevecoCangjieModuleOptions.apply`（与 dialog 读取端同源，写回即生效）。
+- **抽取** `DevecoCangjieModuleOptions`（幂等写入 object）：isCangjieModule 判定 +
+  有 `src/main/ets` → 混合 / 无 ets → setLanguage(Cangjie)+CangjieProjectType+cangjieOptions；
+  syncModule EP 与补写监听器共用，`DevecoCangjieSyncModule` 瘦身为调度壳。
+
+**架构要点**：bulkFileListener 是 com.intellij 标准 EP——**指向 hostSync 源集类时 fallback
+构建（不含 hostSync）会在插件初始化时 ClassNotFound 崩溃** → 标准 EP 注册一律指向 main
+源集调度类 + hostSync 实现 + Class.forName 探测。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:deveco-bridge:compileKotlin`（双源集，devEcoHome） | BUILD SUCCESSFUL（2m16s） |
+| `:product:buildPlugin` | BUILD SUCCESSFUL（3m36s，143 tasks） |
+| `tools/check-plugin-descriptor.py <zip>` | 83 jar、304 类引用全命中（0 缺失） |
+
+**实机验证指引（待用户）**：安装新插件 → 新建纯仓颉工程 → 等 hvigor sync 完成 →
+Project Structure 语言列应显示 Cangjie；idea.log 应有
+`DevecoCangjie set module language to Cangjie` 补写记录（syncModule 阶段 1 条 + 补写若干条）。
+
