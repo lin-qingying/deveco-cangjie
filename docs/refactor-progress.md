@@ -681,3 +681,20 @@ plugin.xml 含 templateProvider + renderInitTemplate ×6 ✓；描述符校验�
   本机仅 `~/.cangjie-sdk/5.0/cangjie`（apiVersion 15，DevEco 5.0 时代），工程
   `compileSdkVersion` 为 26，需经 DevEco SDK Manager / 官方插件安装匹配版本组件。
 - 文档：`docs/build-cangjie-build-support.md` 重写（含启用路径表 + 实测矩阵 + 判读表）。
+
+### 2026-09-13 · 模块建模落地 + CJPM 工具窗口移除
+
+**模块建模（提交 `128e4ff`）**：DevEco 工程正确建模 = 宿主模型为唯一事实来源 +
+EP `com.huawei.projectNodeProvider` 挂 4 个最小替换节点（DevecoCangjieNodeProvider/
+ProjectNode/ModuleNode/SourceNode，全部继承宿主节点）。详见 `docs/deveco-module-modeling.md`。
+
+**CJPM「CangJie Projects」工具窗口移除注册（本轮）**：
+- 窗口数据源为 CJPM 模型（工程根 `cjpm.toml`），DevEco 工程恒无 → 窗口恒空，
+  曾误导排查方向；DevEco 模块树已由宿主 Project 视图承载（上述 projectNodeProvider）。
+- **只摘 toolWindow 注册**，`plugin.xml` 原位留注释说明；CJPM 模型服务
+  （CjProjectsService/CjProjectProvider 等）与 `CangJie.CjProject` 动作组**全部保留**
+  （`CangJieProjectSyncTask` 程序化调用 `CjProject.RefreshProject`，动作用户依赖）。
+- `tools/audit-descriptor-coverage.py`：impl 提取补 `factoryClass` 属性，
+  豁免表登记 `CjProjectToolWindowFactory`（上游 `cangjie-project.xml` 内嵌该注册）。
+- 验证：buildPlugin 成功；描述符校验 299 引用全命中；覆盖审计 0 缺失；
+  zip 主描述符仅剩自有 `CangjieDevEco` 窗口。

@@ -66,6 +66,9 @@ EXCLUDED_IMPLS = {
     # 上游 CjMacroExpansionLineMarkerProvider 引用的
     # CangJieMacroDeclarationShortNameIndex 在整个代码库中不存在（官方孤儿引用），不可移植
     "org.cangnova.cangjie.macro.ui.CjMacroExpansionLineMarkerProvider",
+    # CJPM「CangJie Projects」工具窗口有意不注册：DevEco 工程无 cjpm.toml，窗口恒空；
+    # 模块树由宿主 Project 视图（com.huawei.projectNodeProvider）承载
+    "org.cangnova.cangjie.project.ui.toolwindow.CjProjectToolWindowFactory",
 }
 missing = {}
 for n in sorted(zf.namelist()):
@@ -90,6 +93,7 @@ for n in sorted(zf.namelist()):
                         qn = f"{ns}.{name}"
                         impl = (child.get("implementation")
                                 or child.get("implementationClass")
+                                or child.get("factoryClass")
                                 or child.get("serviceImplementation")
                                 or child.get("instance") or "")
                         if impl in EXCLUDED_IMPLS:

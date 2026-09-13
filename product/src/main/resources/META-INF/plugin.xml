@@ -547,11 +547,10 @@
             id="language.cangjie"
             bundle="messages.CangJieBundle"
             key="CangJie"/>
-        <toolWindow
-            id="CangJie Projects"
-            factoryClass="org.cangnova.cangjie.project.ui.toolwindow.CjProjectToolWindowFactory"
-            anchor="right"
-            icon="AllIcons.Nodes.Module"/>
+        <!-- CJPM「CangJie Projects」工具窗口有意不注册：
+             数据源为 CJPM 模型（cjpm.toml），DevEco 工程恒无此模型 → 窗口恒空；
+             DevEco 工程模块树由宿主 Project 视图（com.huawei.projectNodeProvider）承载。
+             CJPM 模型服务与 CangJie.CjProject 动作组保留（CangJieProjectSyncTask 依赖 Refresh 动作）。 -->
         <editorNotificationProvider
             implementation="org.cangnova.cangjie.notifications.MissingToolchainNotificationProvider"/>
         <runAnything.executionProvider
