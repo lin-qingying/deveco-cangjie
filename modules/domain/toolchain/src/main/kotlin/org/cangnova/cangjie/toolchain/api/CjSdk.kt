@@ -52,16 +52,21 @@ data class CjSdk(
     val binPath: Path get() = homePath.resolve("bin")
 
     /**
-     * 标准库路径：`{sdkHome}/modules/{os}_{arch}_llvm`，不存在时回退 `{sdkHome}/modules`。
+     * 标准库路径：依次探测 `{sdkHome}/modules/{os}_{arch}_{toolchain}`（toolchain 先
+     * `cjnative`——DevEco SDK Manager 下发的发行布局，实测
+     * `modules/windows_x86_64_cjnative/std.cjo`；再 `llvm`——上游 for-ide 假定布局），
+     * 都不存在时回退 `{sdkHome}/modules`。
      */
     val stdlibPath: Path
         get() {
             val modulesDir = homePath.resolve("modules")
-            val platformDir = modulesDir.resolve(detectPlatform())
-            return if (platformDir.exists()) platformDir else modulesDir
+            val platformBase = "${detectOS()}_${detectArch()}"
+            for (suffix in listOf("cjnative", "llvm")) {
+                val platformDir = modulesDir.resolve("${platformBase}_$suffix")
+                if (platformDir.exists()) return platformDir
+            }
+            return modulesDir
         }
-
-    private fun detectPlatform(): String = "${detectOS()}_${detectArch()}_llvm"
 
     private fun detectOS(): String {
         val osName = System.getProperty("os.name").lowercase()

@@ -291,6 +291,26 @@ internal class CjProjectsServiceImpl(
 
 
     /**
+     * 按目录特征选择项目提供者。
+     *
+     * 原实现固定取第一个 EP 实现（buildSystemId 为空时）再用 canHandle 做门卫，
+     * DevEco（hvigor HarmonyOS 工程，工程根无 cjpm.toml）会被 CjpmProjectProvider
+     * 拦下而无法发现。改为：buildSystemId 匹配者优先；未命中则遍历 EP 找第一个
+     * canHandle 的实现——纯 CJPM 工程（工程根有 cjpm.toml）与 DevEco 工程
+     * （工程根有 build-profile.json5）各自命中对应 provider。
+     */
+    private fun findProviderFor(rootDir: VirtualFile): CjProjectProvider? {
+        val buildSystemId = CjProjectBuildSystemService.getInstance().getBuildSystem()?.id
+        val preferred = buildSystemId?.let { id ->
+            CjProjectProvider.EP_NAME.extensionList.firstOrNull { it.getBuildSystemId().id == id }
+        }
+        if (preferred != null && preferred.canHandle(rootDir)) {
+            return preferred
+        }
+        return CjProjectProvider.EP_NAME.extensionList.firstOrNull { it.canHandle(rootDir) }
+    }
+
+    /**
      * 发现并初始化项目
      *
      * 异步执行项目发现和初始化，避免阻塞 UI 线程。
@@ -304,12 +324,14 @@ internal class CjProjectsServiceImpl(
      */
     override fun discoverProject(rootDir: VirtualFile) {
         cs.launch {
-            val provider = providerCache
+            val provider = withContext(Dispatchers.IO) {
+                findProviderFor(rootDir)
+            }
 
             // 在后台线程检查和创建项目，避免阻塞 UI
             val newProject = withContext(Dispatchers.IO) {
                 try {
-                    if (provider.canHandle(rootDir)) {
+                    if (provider != null) {
                         log.info("Found project provider: ${provider.providerName} for $rootDir")
                         provider.createProject(rootDir, intellijProject)
                     } else {

@@ -319,9 +319,16 @@
     <!-- CJPM 项目提供者（cjpm.xml 的 project 命名空间注册；此前误并入 com.intellij 块，
          被宿主当未知 EP 静默丢弃，导致 CjProjectsServiceImpl 报 CJProjectProvider not found） -->
     <extensions defaultExtensionNs="org.cangnova.cangjie.project">
+        <!-- DevEco 工程提供者：工程根有 build-profile.json5（HarmonyOS/hvigor 工程），
+             成员模块 = modules[].srcPath 下各模块级 cjpm.toml（hvigor cangjie-build-support 生成）。
+             使 CjProject 在 DevEco 下有效 → CjWorkspaceModelSync 接通 → stdlib 项目库 +
+             仓颉 source root + 依赖进入 Workspace Model（修 `import std.*` 无解析）。
+             注册在 CjpmProjectProvider 之前；discoverProject 按 canHandle 遍历，二者互斥。 -->
+        <projectProvider implementation="org.cangnova.cangjie.cjpm.project.DevEcoCjpmProjectProvider"/>
         <projectProvider implementation="org.cangnova.cangjie.cjpm.project.CjpmProjectProvider"/>
         <moduleBuilderProvider implementation="org.cangnova.cangjie.cjpm.wizard.CjpmModuleBuilderProvider"/>
         <buildSystemId implementation="org.cangnova.cangjie.cjpm.project.CjpmBuildSystemId"/>
+        <buildSystemId implementation="org.cangnova.cangjie.cjpm.project.DevEcoHvigorBuildSystemId"/>
     </extensions>
 
     <!-- ===== Analysis API IDE 宿主层（平铺 intellij-ide ide/base 的
