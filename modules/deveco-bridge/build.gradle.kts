@@ -48,6 +48,11 @@ dependencies {
         compileOnly(fileTree(File(devEcoHome.get(), "plugins/harmony/lib")) {
             include("cangjie-mgmt-plugin-*.jar")
         })
+        // json PSI（com.intellij.json.psi.*）：ohos-project-model 的 PsiJsonFileUtil
+        // 签名含 JsonObject（bundled json 插件，不在 local() 默认平台类路径）
+        compileOnly(fileTree(File(devEcoHome.get(), "plugins/json/lib")) {
+            include("json.jar")
+        })
         compileOnly(fileTree(File(devEcoHome.get(), "plugins/hvigor-support/lib")) {
             include("hvigor-support-*.jar")
         })
