@@ -161,6 +161,12 @@
             factoryClass="org.cangnova.cangjie.deveco.ui.CangjieDevEcoToolWindowFactory"
             icon="AllIcons.Toolwindows.ToolWindowPalette"/>
 
+        <!-- 仓颉文件类型图标（psi 的 CangJieIconProviderService 默认实现恒返回 null，
+             CangJieFileType.getIcon() 依赖它；上游注册的是同名不同包的另一个类，实际不生效） -->
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.icon.CangJieIconProviderService"
+            serviceImplementation="org.cangnova.cangjie.icon.DevecoCangJieIconProviderService"/>
+
         <!-- 工具链服务（deveco-toolchain.xml，移植 intellij-ide domain/toolchain） -->
         <applicationService
             serviceInterface="org.cangnova.cangjie.toolchain.api.CjSdkRegistry"
@@ -755,7 +761,8 @@
             language="CangJie"
             implementationClass="org.cangnova.cangjie.lang.CangJieFileType"
             extensions="cj"
-            fieldName="INSTANCE"/>
+            fieldName="INSTANCE"
+            icon="/icons/cangjie_file.svg"/>
         <fileType
             name="cjo"
             implementationClass="org.cangnova.cangjie.lang.declarations.CangJieBuiltInFileType"
