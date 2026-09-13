@@ -791,3 +791,45 @@ ProjectNode/ModuleNode/SourceNode，全部继承宿主节点）。详见 `docs/d
 Project Structure 语言列应显示 Cangjie；idea.log 应有
 `DevecoCangjie set module language to Cangjie` 补写记录（syncModule 阶段 1 条 + 补写若干条）。
 
+### 2026-09-13 · 实机复验两问题：补写时机偏早 + 工具链每工程重选（2330cbf）
+
+**用户实机反馈**（新插件已装，DS-26.0.0.821 沙箱 idea.log 实证）：①语言列仍 ArkTS；
+②每次新建项目都要重新选择仓颉工具链。
+
+**问题①——补写已执行但时机不对（第三层根因）**：
+
+- 日志证明新插件生效：17:56:23 / 18:28:11（MyApplication12）syncModule +
+  `set module language to Cangjie` 均执行；18:29:29 打开 Project Structure 仍 ArkTS。
+- 反编译宿主 `ProjectFileListener`（ohos-project-model jar）实锤触发链：
+  它是**工程级 service**，`subscribe()` 挂 **PsiTreeChangeListener**，
+  `needSkip` 只放行 **.json/.json5**（排除 package-lock.json/oh-package-lock.json5、
+  build/oh_modules/node_modules/.test/.cxx/.preview 目录），再经
+  `ProjectModelHandler.shouldListenFileChange` EP 判定 → 触发裸重建。
+  **裸重建的触发文件是同步尾段的 oh-package.json5 等任意 json5 写入**，而上一版
+  补写监听只看 build-profile.json5/projectOutput.json → 错过重置事件，
+  三轮补写（800/2500/5500ms）在裸重建前就已全部跑完。
+- 修复：触发范围**镜像宿主 needSkip**（任何 .json/.json5，排除同款目录与 lock 文件）；
+  轮次延长为 **1s/3s/6s/12s/25s**。事件源与裸重建相同，多轮幂等覆盖赛跑。
+- 另验等价性：`CommonProjectUtil.getProjectModel` 字节码 = 直通
+  `ProjectModelManager.getTargetProjectModel`，与补写实例同源 ✓。
+
+**问题②——工具链每工程重选的根因与修复**：
+
+- 定性：宿主 HarmonyOS 向导（openharmony/harmony jar 全量字符串扫描）**没有**
+  仓颉工具链字段；`CangjieSettings`（cangjie_settings.xml）只是包名配置（WARN 无害）。
+  实际流程 = 建完工程 → deveco `MissingToolchainNotificationProvider` 通知 →
+  用户点 Configure → `CangJieConfigurable`。工程级 `CjProjectSdkConfig`
+  （.idea/cangjie-project-sdk.xml）**每个新工程天然从空开始** → 每次重选。
+  上游模板注释里的 `guessAndSetupCangJieProject` 从未实现。
+- 修复（幂等，仅 sdkId 为空时生效）：`DevecoCangjieProjectInit.projectInit` 阶段
+  自动分配——全局 `CjSdkRegistry`（cangjie-sdks.xml，用户配置过一次即有）已有有效
+  SDK 则复用第一个；否则走 `CjSdkDiscoverer.discoverAllSdkPaths()` 注册。
+  用户显式配置过的工程不覆盖。
+- 附带：`CjSdkDiscovererImpl` 用户主目录搜索补 **`~/.cangjie-sdk`**（DevEco
+  SDK Manager 管理目录 `<版本>/cangjie` 布局，原版缺失 → DevEco 下自动发现落空，
+  与 MEMORY 中「CjSdkDiscovererImpl 不搜 .cangjie-sdk」的 hvigor 侧结论同源）。
+
+**验证**：`:modules:domain:toolchain:compileKotlin :modules:deveco-bridge:compileKotlin`
+BUILD SUCCESSFUL（2m17s）；`:product:buildPlugin` BUILD SUCCESSFUL（6m32s）；
+描述符校验 304 类引用全命中。实机验证指引见下。
+
