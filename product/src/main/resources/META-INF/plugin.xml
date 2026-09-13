@@ -365,6 +365,21 @@
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeProjectStructureProviderCache"/>
         <projectService
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeProjectStructureState"/>
+        <!-- 平铺自上游 cangjie-jps.xml：IDE 项目结构辅助服务。
+             缺失时宿主在工程结构刷新链（Ohos.NewProject / Hos.ProjectStructure）经
+             CjWorkspaceModelSync → CangJieProjectStructureProviderService.getInstance 报
+             "Cannot find service"，仓颉工作区模型不建立，Project Structure 语言列回退
+             宿主默认值（纯仓颉模块显示 ArkTS 而非 Cangjie）。 -->
+        <projectService
+            serviceInterface="org.cangnova.cangjie.projectStructure.CangJieProjectStructureProviderService"
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.CaIdeProjectStructureProviderService"/>
+        <applicationService
+            serviceInterface="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.DefaultCangJieLanguageVersionProvider"
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.DefaultCangJieLanguageVersionProviderWithLatestVersion"/>
+        <!-- cangjie-jps.xml 其余条目（jps.plugin、CangJieFacetType/FacetSettingsProvider/
+             FacetEditorProvider、sourceRootEditHandler ×4、versionInfoProvider）为 CJPM
+             工程的 JPS/facet/Project Structure 面板能力，DevEco（hvigor 工程）不消费，
+             调用侧均为可空安全，不平铺。 -->
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CangJieModuleDependentsProvider"
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.CaIdeModuleDependentsProvider"/>
