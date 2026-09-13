@@ -698,3 +698,41 @@ ProjectNode/ModuleNode/SourceNode，全部继承宿主节点）。详见 `docs/d
   豁免表登记 `CjProjectToolWindowFactory`（上游 `cangjie-project.xml` 内嵌该注册）。
 - 验证：buildPlugin 成功；描述符校验 299 引用全命中；覆盖审计 0 缺失；
   zip 主描述符仅剩自有 `CangjieDevEco` 窗口。
+
+### 2026-09-13 · 同步阶段：对标官方 CangjieModuleSyncImpl 落地模块语言/项目类型（提交 `cf85b61`）
+
+**依据**：官方 `external/cangjie_deveco_plugins/project-mgmt/.../CangjieModuleSyncImpl.java`
+（SyncModule EP）与 `FileUtils.java`（isCangjieModule:127 / getBuildOption:147）；
+实测参照工程 `C:/Users/lin17/DevEcoStudioProjects/MyApplication8`（ets+cangjie 混合）。
+
+**改动**（`modules/deveco-bridge` hostSync）：
+
+- `DevecoCangjieSyncModule` 骨架 → 完整对标：
+  - `syncModule`：`moduleModel as? OhosModuleModel`，`isCangjieModule`（读**模块级**
+    `build-profile.json5` 的 `buildOption.cangjieOptions`，对标官方 FileUtils）不通过即返回；
+  - `initModuleOption`：有 `src/main/ets` → 混合模块，语言保持宿主默认（ArkTS），
+    仅设 `CangjieProjectType=ArkTsCangjie`；无 ets → 纯仓颉模块
+    `setLanguage("Cangjie")` + `CangjieProjectType=Cangjie`，并把 `cangjieOptions`
+    JSON 文本存入 `extraBuildOption`（官方按 `getLanguage()` 决定 Project Structure
+    语言列与 UI 语法路径）。
+- `deveco-bridge/build.gradle.kts`：hostSync 补
+  `compileOnly(fileTree(<devEcoHome>/plugins/json/lib) { include("json.jar") })` ——
+  宿主 `PsiJsonFileUtil` 签名含 `com.intellij.json.psi.JsonObject`（bundled json 插件，
+  不在 local() 默认平台类路径）。
+
+**技术要点**：`moduleModel.projectModel` 返回宿主 `ProjectModel`，取 IntelliJ Project
+需再 `.project`（直接当 `Project` 用编译不过）。
+
+**验证记录**
+
+| 命令 | 结果 |
+| --- | --- |
+| `:modules:deveco-bridge:compileKotlin`（hostSync，联网） | BUILD SUCCESSFUL（1m19s） |
+| `:product:buildPlugin`（离线 + --no-configuration-cache） | BUILD SUCCESSFUL（7m24s） |
+| `tools/check-plugin-descriptor.py <zip>` | 83 jar、299 类引用全命中 |
+| `tools/audit-descriptor-coverage.py <zip>` | 缺失条目 0 |
+
+**排查插曲（记录在案）**：上一轮 `buildPlugin` 报 exit 1 疑似失败——实为 PowerShell 工具
+默认 2 分钟超时中途杀进程，日志截断在任务列表中段（无 BUILD FAILED/错误输出）；
+判别法 = 日志结尾有无 `BUILD SUCCESSFUL/FAILED`，长构建须显式给 ≥10 分钟超时。
+
