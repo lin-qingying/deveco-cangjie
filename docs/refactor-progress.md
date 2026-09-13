@@ -833,3 +833,54 @@ Project Structure 语言列应显示 Cangjie；idea.log 应有
 BUILD SUCCESSFUL（2m17s）；`:product:buildPlugin` BUILD SUCCESSFUL（6m32s）；
 描述符校验 304 类引用全命中。实机验证指引见下。
 
+
+
+### 实机复验第四轮：语言列仍 ArkTS —— 第五层根因（显示映射缺失，55cb74c）
+
+**实机日志（19:17-19:19，MyApplication13/14）关键证据**：
+
+- 19:17:40 OPEN_PROJECT 同步链 syncModule 补写 `set module language to Cangjie` 成功；
+  19:17:40,314 `Sync project finished` 后 **91 秒窗口内无任何同步/重建/模型加载活动**
+  （全量 dump 49490-50555 行核实）——19:19:11 dialog 打开仍显示 ArkTS 系文案
+  ⇒ **与写入链无关**。
+- 19:19:41 CREATE_PROJECT（MyApplication14）：`auto-assign toolchain` 生效且
+  `.idea/cangjie-project-sdk.xml` 落盘 `sdkId=CangJie-1.0.5-cjnative` ⇒ **工具链每工程
+  重选问题实机确认已修复**。日志里的 `PsiManager#dropPsiCaches must be called in EDT`
+  SEVERE 是上游 CjProjectsServiceImpl 监听器线程噪音（经消息总线触发），不影响 sdkId
+  设置与持久化。
+- 新建工程向导使用 `[Cangjie] Empty Ability` 模板渲染正常；三处经过
+  DevecoCangjieInitProjectTemplate 栈帧的堆栈是 CodeGenie 插件 ClassNotFoundException
+  （宿主自身噪音，非 deveco 异常）。
+
+**第五层根因（ohos-project-model jar 反编译实锤）**：
+
+- dialog 读取链：`ProjectStructureDialog.getModuleInfo` →
+  `HvigorProjectModelV2.getModuleModelList`（纯 getter）→ `OhosModuleModel.getLanguage`
+  （纯 getter）→ `UISyntax.getUISyntaxDisplayName(language)` 填 uiSyntax。
+- `UISyntax` 内置 `UI_SYNTAX_FACTOR_MAP` 只有 **ets/js/hml/java** 四键（ARKTS 枚举都不在
+  map）；查不到依次查 `EXTRA_UI_SYNTAX_FACTOR_MAP`（由 EP
+  `com.huawei.deveco.projectmodel.ohos.commonUISyntax` 的实现 `getUISyntaxMap()`
+  合入，见 UISyntax$1 匿名类），仍查不到 **fallback 返回 ETS.displayName（"eTS"）**。
+- 官方 CangjieModuleSyncImpl:47 写的就是 "Cangjie"；官方插件（external 镜像 +
+  .host 全 jar 扫描）**同样不注册 commonUISyntax EP** ⇒ 官方环境下仓颉模块语言列也显示
+  "eTS"（ArkTS 旧称）。用户看到的"仍然是 ArkTS"即此，纯显示问题。
+- `getLanguage/setLanguage` 为纯字段读写、`getModuleModelList/setModuleModelList` 同为
+  纯读写（注入方 = ProjectOutputJsonParser / ProjectBuildProfileJson5ParserV2 /
+  OhosProjectModelLoaderV2），无隐藏转换层。
+
+**修复（55cb74c）**：
+
+1. 新增 `DevecoCangjieCommonUiSyntax`：注册宿主 commonUISyntax EP，映射
+   `"cangjie" → "Cangjie"`（displayName）+ srcPath "cangjie"（顺带修正
+   getUISyntaxSrcPath 的 src/main/cangjie 推导）。注意收集方只调 `getUISyntaxMap()`
+   （default 返回空 Map，不 override 等于白注册）；表键必须小写。
+2. `DevecoCangjiePostSync` 兜底：postSync 阶段（模型列表已注入）对
+   `ProjectModel.getModuleModelList()` 内仓颉模块幂等重跑
+   `DevecoCangjieModuleOptions.apply`，覆盖 syncModule 写入实例与最终注入列表实例
+   分离的假想情形（同源时 no-op）。
+3. plugin.xml 在 `com.huawei.deveco.projectmodel.ohos` 命名空间追加注册。
+
+**验证**：deveco-bridge compileKotlin（hostSync，devEcoHome 模式）BUILD SUCCESSFUL
+58s；buildPlugin BUILD SUCCESSFUL 1m15s；zip 内 deveco-bridge.jar 含新类；描述符校验
+305 类引用全命中。实机验证判据：语言列应显示 **"Cangjie"**（若仍显示 "eTS"
+⇒ EP 收集时机问题或实例不同源，转查 UISyntax 类加载时序）。
