@@ -884,3 +884,225 @@ BUILD SUCCESSFUL（2m17s）；`:product:buildPlugin` BUILD SUCCESSFUL（6m32s）
 58s；buildPlugin BUILD SUCCESSFUL 1m15s；zip 内 deveco-bridge.jar 含新类；描述符校验
 305 类引用全命中。实机验证判据：语言列应显示 **"Cangjie"**（若仍显示 "eTS"
 ⇒ EP 收集时机问题或实例不同源，转查 UISyntax 类加载时序）。
+
+
+### IDE 依赖/标准库解析断链修复：DevEco 工程接入上游 CJPM 工作区同步链（bb9ccdb）
+
+用户确认语言列显示正常后提出新问题：`import std.*` 与第三方依赖在 IDE 中无解析
+（"标准库甚至都没引入"）。用户明确要求**最正确方案**（完整接入上游链，不平行造轮子）。
+
+**根因（源码追踪实证，deveco 已收编上游模块、均为本项目代码）**：
+
+上游语义链：`CjProjectsService.discoverProject`（`CjProjectProvider` EP，原实现固定取
+第一个 provider，要求工程根有 cjpm.toml）→ `CjProject`（workspace/module 两形态）→
+`CjWorkspaceModelSync.syncProject`（增量）：stdlib 项目库（`stdlibLibraryName(sdk)` +
+`addPackageRoots` 收集 .cjo/.a/.so 作 COMPILED root）+ 主模块/子模块实体
+（`${project.name}.${module.name}`，cangjie-source 根 + 排除 target）+ 依赖
+（`CjDependencyService.resolveGraph` → LibraryDependency，含 `createStdlibLibraryDependency`）
+→ `CaIdeProjectStructureState` 建 analysis session。DevEco 工程根无 cjpm.toml →
+`CjpmProjectProvider.canHandle` 恒 false → CjProject 恒空（noProjectMarker）→ 链断。
+第二断点：`CjSdk.stdlibPath` 按 `_llvm` 推导，cjnative SDK 实际
+`modules/windows_x86_64_cjnative/std.cjo`。
+
+**修复（bb9ccdb，5 files +320/-7）**：
+
+1. `DevEcoCjpmProjectProvider`（projectProvider EP，注册在 CjpmProjectProvider 之前）：
+   canHandle = 工程根有 build-profile.json5；watchedPatterns = /build-profile.json5 +
+   /cjpm.toml（hvigor 首次生成 cjpm.toml 的创建事件触发刷新）。
+2. `DevEcoCjpmProjectImpl`（workspace 形态）：build-profile.json5 正则提取
+   modules[].srcPath → 过滤有 cjpm.toml 的成员 → 上游 `CjpmWorkspaceImpl` 加载
+   （模块名/src-dir 源码集/依赖全复用 CJPM 语义）；refresh 重置缓存并**同步回调
+   onComplete**（CangJieProjectSyncTask 以回调驱动 workspace 同步）；不跑 cjpm update。
+3. `CjProjectsServiceImpl.discoverProject`：provider 选择 = buildSystemId 匹配优先 →
+   按 canHandle 遍历（纯 CJPM 工程行为不变）。
+4. `CjSdk.stdlibPath`：探测顺序 cjnative → llvm → modules。
+
+**验证**：buildPlugin 4m56s 全绿；描述符校验 307 引用全命中；新类在
+deveco-cangjie.package-manager.jar。**实机判据**：idea.log 应有
+`Found project provider: DevEco` → `DevEco CangJie workspace members: [entry]` →
+`Workspace Model sync completed`；External Libraries 出现 `stdlib:<ver>@stdlib`；
+`src/main/cangjie` 下 `import std.core.*` 与 cjpm.toml [dependencies] 的第三方包可解析。
+
+**遗留观察点（实机验证时关注）**：①hvigor 首次生成 cjpm.toml 晚于工程打开 → 依赖
+watcher 创建事件触发 refresh 补齐；②`syncOrCreateMainModule` 与宿主已有模块实体的
+交互（主模块名 = intellijProject.name）；③analysis 对单文件 std.cjo 的解析能力
+（上游测试链路支持，但 DevEco 下未实测）。
+
+
+### stdlib 注册回滚修复：复用宿主同名主模块（9ff3ce2）
+
+实机验证 bb9ccdb：链路已通（`Found project provider: DevEco` → `DevEco CangJie
+workspace members: [./entry]` → `Registered stdlib project library stdlib:1.0.5@stdlib`
+），但 **workspace update 回滚**：宿主管线已创建同名主模块（ModuleEntity name=工程名，
+entitySource=.idea/modules，非仓颉 source），上游 `syncOrCreateMainModule` 只识别仓颉
+source 的同名实体，找不到即 createMainModule 新建同名 → `SymbolicIdAlreadyExistsException:
+ModuleId(name=MyApplication) already exists` → 整次 update 失败，stdlib 库 entity 一并
+丢失 → External Libraries 看不到标准库。另一个噪音：`CjProjectSyncListener` 引用
+lsp4ij（宿主未捆绑）每次同步 SEVERE——`NoClassDefFoundError` 是 Error，原
+catch(Exception) 捕不住。
+
+修复（9ff3ce2）：
+1. `syncOrCreateMainModule` 三段式：仓颉 source 同名 → 删除重建（原逻辑）；宿主同名
+   外部实体 → **复用**（主模块仅作子模块命名前缀，语义等价、不与宿主管线抢实体）；
+   都没有 → 新建（上游纯 cjpm 场景不变）。子模块名 `${project.name}.${module.name}`
+   与宿主模块名（=工程名）不冲突。
+2. `CjProjectSyncListener` catch Throwable，NoClassDefFoundError 降级 info。
+
+验证：buildPlugin 50s 全绿 + 描述符 307 引用全命中。实机判据：日志出现
+`Reusing existing host-provided module as CangJie workspace main module`、无
+SymbolicIdAlreadyExistsException；External Libraries 出现 `stdlib:1.0.5@stdlib`。
+
+
+### std.core 解析失效修复：工作区实体被宿主覆盖 → 多轮补挂（667ae09）
+
+用户实机 9ff3ce2：External Libraries 出现 stdlib（视图对 .cjo root 不展开树属展示层
+局限），但 `import std.core.*` 仍报错。取证链：9ff3ce2 后日志全绿（Reusing host
+module / stdlib Registered / std.*.cjo 进 filetypes 索引 / 依赖图 2 packages），但两次
+syncProject 均为 "New module detected, creating" —— **第一次创建的仓颉模块实体
+（MyApplication.ohos_app_cangjie_entry）在宿主随后（OPEN_PROJECT/hvigor 尾段）的
+workspace 更新中被移除**，实体丢失 → .cj 文件脱离带 stdlib 依赖的仓颉模块 →
+CaSession 无 stdlib → 解析失败。与语言列问题同构的实体竞争。
+
+修复（667ae09）：DevecoCangjieLanguageRestorer 五轮调度在语言补写后顺带
+`CjProjectsService.refreshProject()`（幂等增量 ~80ms；fallback 不进入）。宿主每覆盖
+一次最迟 1s 补回。SDK 数据完备性已核实（modules/windows_x86_64_cjnative/std/*.cjo
+共 46 个，含 std/std.core.cjo，与上游测试布局一致）。cjo 反编译链描述符完整
+（cjoFileDecompiler/filetype.decompiler/fileViewProviderFactory/CjoModuleDataProvider/
+CaDecompiledBinaryIndex），描述符审计 0 缺失。
+
+验证：buildPlugin 2m42s + 描述符 307 引用全绿。实机判据：多轮
+"Refreshing DevEco CangJie project" 后最后一次 syncProject 命中已有实体
+（"Module content unchanged, skipping"）；import std.core.* 可解析。
+
+
+### 子模块识别改用名称前缀匹配（e4a8015，2026-09-14 凌晨）
+
+667ae09 实机复验：workspace 持久化缓存（project-model-cache/cache.data，mtime=
+第二次 sync 后）**实体完好**——MyApplication.ohos_app_cangjie_entry（cangjie-source
+root）+ stdlib:1.0.5@stdlib + 全部 std.*.cjo roots 都在。但两次 syncProject 仍均为
+"New module detected, creating"——**existingModules 的 isCangJieEntitySource 过滤
+在 DevEco 运行时落空**（从持久化恢复的 JpsImportedEntitySource 的
+externalSystemId=="cn.cangnova.cangjie.workspace" 匹配不可靠）→ 已有实体对增量
+逻辑"不可见" → 每轮删除重建 → 分析会话不稳定 → std.core 仍解析失败。
+
+修复（e4a8015）：existingModules 过滤改为 `name.startsWith("${project.name}.")`
+（前缀由本类创建、宿主模块无此形态，特异性等价）；detectProjectTypeChange 与
+cleanupAllProjectModules（full rebuild 路径）维持原样——当前场景 allCangjieModules
+恒空 → 恒走增量路径，无回归。
+
+验证：buildPlugin 6m49s（gradle daemon 锁先 --stop）+ 描述符 307 引用全绿。
+实机判据：连续两次 syncProject，第二次应 "Module content unchanged, skipping"；
+import std.core.* 可解析。
+
+
+### std.core 解析最终根因：声明 provider 未接入 cjo 反编译声明（10573ab）
+
+e4a8015 实机：实体稳定（00:12:35 第二次 sync 无 New module 日志），但 std.core 仍
+unresolved。深挖 deveco 自建声明 provider 工厂：`DevecoCaScopeCangJieFileCollector
+.collect` 的 **includeCompiledFiles 参数被完全忽略**（注释自认"compiled/decompiled
+收集待后续接入 CaDecompiledBinaryIndex 后补充"）——库符号从未进入 provider。
+Source 侧本地符号可解析、库引用全部 unresolved，与此完全吻合。
+
+反编译核实 cjo 反编译链完整存在：decompiler-to-psi jar 含
+CjoBinaryFileDecompiler/CangJieBuiltInDecompiler/CangJieDecompiledFileViewProviderFactory
+（CjoFileDecompilers Full/Light 双引擎）；CangJieDecompiledFileViewProvider →
+**CjDecompiledFile extends CjFile**（含 getCustomStubBuilder，stub 支持）；
+CaDecompiledBinaryIndex（analysis-api 接口 + DecompiledBinaryIndexImpl 实现，均已在
+plugin.xml 注册）提供 getBinaryFiles(CaLibraryModule/CaBuiltinsModule)。
+
+修复（10573ab）：collectCompiledFiles 接入——遍历 allModules，对库/内建模块经
+CaDecompiledBinaryIndex 取 .cjo，scope 过滤后 psiManager.findFile 惰性反编译为
+CjDecompiledFile 并入 provider。STUBS 模式（DevecoCaPlatformSettings）原样生效。
+
+验证：buildPlugin 6m3s + 描述符 307 引用全绿。实机判据：import std.core.* resolved。
+注：External Libraries 视图对 .cjo root 不展开内容树属展示层局限。
+
+
+### 结构性根因：分析平台 EP 注册被自研简化版顶替（f1027e7）
+
+用户连续多轮反馈 import std.core 失败。本轮停止推测，做**EP 注册对照核验**
+（deveco plugin.xml vs 上游 cangjie-analysis-entry.xml / cangjie-project-structure.xml）
+——锁定结构性根因：deveco 当年用自研简化版顶替上游实现，且上游关键实现从未注册。
+
+| EP | 上游实现 | deveco 原注册 | 后果 |
+|---|---|---|---|
+| CaModuleProvider | CaIdeModuleProvider（包装 CaIdeProjectStructureState，模块族含 library/builtins） | DevecoCaModuleProvider（**只构造 source 模块**） | **allModules 无库/builtins 模块** |
+| CangJieDeclarationProviderFactory | CaIdeDeclarationProviderFactory | DevecoCaDeclarationProviderFactory | 用简化 collector |
+| CangJieProjectStructureProvider | CaIdeProjectStructureProvider | DevecoCaProjectStructureProvider | libraryId↔CaModule 解析缺失 |
+
+**后果链**：声明 provider 的文件收集遍历 `CaModuleProvider.allModules` 找
+CaLibraryModule/CaBuiltinsModule → 简化版永不返回 → stdlib 等库的 .cjo 反编译声明
+永不进入 provider → 源码本地符号可解析、**全部库引用 unresolved**。
+（此前五轮的工作区同步/stdlib 库/实体稳定性/compiled 收集逻辑均为必要前置，
+但这一段断裂使它们无法呈现效果——`DevecoCaScopeCangJieFileCollector` 的
+includeCompiledFiles 即便实现了也没有模块可遍历。）
+
+**修复（f1027e7，注册全部切回上游实现）**：DeclarationProviderFactory/Merger、
+PackageProviderFactory/Merger、AnnotationsResolverFactory、ProjectStructureProvider、
+CaModuleProvider → CaIde* 版；CaPlatformSettings 保留 Deveco 版（与上游
+CaIdePlatformSettings 语义等价，均 STUBS）。已核验齐备：scopes（ContentScopeRefiner +
+3×GlobalSearchScopeMergeStrategy）、CaIdeProjectStructureState/ProviderCache、
+CangJieModuleDependentsProvider、CaModificationTracker、CaSessionInvalidationService。
+1b0736c 注册的 CangJieProjectStructureProviderService 本就指向上游，两链现已一致。
+Deveco* 自研类文件保留（不再被注册引用）。
+
+**运行时可行性已核验**：cjo 反编译链完整（decompiler-to-psi jar：CjoBinaryFileDecompiler
+经 PsiManager.findFile(file).text 走 viewProvider 反编译，无 native 依赖；CjDecompiledFile
+extends CjFile 含 CustomStubBuilder；CjoBinaryFileReader/DecompiledCjoModuleDataProvider 在
+decompiled jar）。CaIdeProjectStructureState 的库模块按需创建并缓存（依赖推导触达库文件
+→ getLibraryBinaryModule → cache），随后进入 allModules 供声明 provider 收集。
+
+验证：buildPlugin 1m28s；描述符校验 307 引用全命中；5 个新注册类在包内。
+
+**教训（写入 MEMORY）**：deveco 的"自研简化版顶替上游实现"是最大隐患模式——
+分析链问题必须**先做 EP 注册对照**（plugin.xml vs 上游 xml 逐条），
+自建组件"看起来在工作"不代表功能完整；`DevecoCaModuleProvider` 这类简化实现
+必须与上游语义逐项核对后才能采用。
+
+
+### ★ 最终根因：打包漏打 flatbuffers-gen —— stdlib/库符号永不解析（2026-09-14 收口）
+
+**表象**：`import std.core` 长期不解析；idea.log 只有
+`库 `stdlib:1.0.5@stdlib` 没有可用的二进制根，无法构建 IDE 库模块`，无其它错误。
+
+**证据链（全部为离线可复现实验，非推测）**
+
+1. 平台侧：`AbstractFileViewProvider.shouldCreatePsi()` 对「本地文件系统内、父目录取不到
+   PsiDirectory、且未被 FileIndexFacade 认作库根」的文件返回 false，此时
+   `SingleRootFileViewProvider.createFile()` 静默返回 null；但本例真正的 null 来源更内层：
+   provider 的 factory lambda（`CangJieMetadataDecompiler.createFileViewProvider$lambda$0`）
+   写成 `hasStub(file) ? createFile(provider) : null`。
+2. `hasStub = isSupported(file) && readSafely { hasMetadata(file) } == true`；
+   `hasMetadata = CjoBinaryFileReader.readPackageFqName(file) != null`；
+   `readPackageFqName = if (!isCjoBinaryFile(f)) null else
+   runCatching { PackageFormat.Package.getRootAsPackage(ByteBuffer.wrap(f.contentsToByteArray())) }
+   .getOrNull()?.fullPkgName?.takeIf { it.isNotBlank() }?.let(::FqName)`。
+3. **插件包 lib/ 缺少 flatbuffers-gen-1.1.1.jar**（`PackageFormat/*`、`CachedASTFormat/*`、
+   `CHIRFormat/*`、`BCHIRFormat/*` 等生成类全在其中）⇒ 运行期抛
+   `NoClassDefFoundError: PackageFormat/Package` ⇒ 被第 2 步的 `runCatching` **静默吞成 null**，
+   **不产生任何日志** ⇒ hasStub=false ⇒ factory 走 `: null` 支 ⇒ 反编译 PSI 永不创建 ⇒
+   `binaryRoots` 为空 ⇒ 快照构建失败 ⇒ `import std.core` 不解析。
+4. 复现与验证（`.probe/FbProbe.java`，纯离线）：
+   - `java -cp "out;<旧 lib>/*" FbProbe` → `NoClassDefFoundError: PackageFormat/Package`
+   - `java -cp "out;<旧 lib>/*;flatbuffers-gen-1.1.1.jar"` → `fullPkgName = std.core / version = 1.0.5`
+   - `java -cp "out;<新 zip 解出的 lib>/*"` → `fullPkgName = std.core`（修复后）
+5. 闭包扫描：插件包 16836→17593 个类，仓颉侧引用中整族缺失仅 `PackageFormat/*`
+   （38+ 类）与 `org/cangnova/cangjie/metadata/model/Attribute`，**同出 flatbuffers-gen**。
+
+**修复**：`product/build.gradle.kts` 的 `cangjieFrontendRuntimeProjectPaths` 补入
+`":flatbuffers-gen"`（该清单决定 `runtimeOnly(cangjieFrontendRuntimeJars)` 打进 lib/ 的上游工件）。
+zip 内 lib jar 82 → 84。
+
+**防复发**：新增 `tools/check-runtime-closure.py`——扫描包内所有 class 的常量池引用，
+报告无法在包内解析的类（硬前缀 = FlatBuffers 生成包，缺失即退出码 1）。
+`check-plugin-descriptor.py` 只查 plugin.xml 引用，**查不出「jar 漏打」**，两者必须都跑。
+
+**同时澄清（避免后续误判）**：本问题与 SDK 版本/格式无关。离线按本地 schema 解码：
+通用 SDK `.cjo`（魔数 `CJOF`，version `1.0.5`，`modules/<os>_<arch>_cjnative/`）读出
+`fullPkgName=std.core` 正常；HarmonyOS SDK `.cjo`（魔数 `Char`，version `0.53.20`，
+`compiler/modules/<target>_llvm/`）读出的是 JSON 串，格式更老。
+`CjoConstants.FILE_IDENTIFIER = "CJOF"` 在生产代码中是死代码，
+`Package.PackageBufferHasIdentifier` 仅测试引用 ⇒ 插件全程不校验头部标识。
+
+**验证**：`:product:buildPlugin` BUILD SUCCESSFUL（2m18s）；
+`check-runtime-closure.py` 硬/软前缀均无缺失；`check-plugin-descriptor.py` 307 引用全命中。
