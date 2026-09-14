@@ -28,12 +28,15 @@ import com.intellij.platform.workspace.jps.entities.ModuleDependencyItem
 import com.intellij.platform.workspace.jps.entities.ModuleId
 import com.intellij.platform.workspace.jps.entities.ModuleSourceDependency
 import com.intellij.platform.workspace.jps.entities.SdkDependency
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileSystemItem
 import com.intellij.psi.PsiManager
 import com.intellij.psi.util.PsiModificationTracker
 import com.intellij.workspaceModel.ide.impl.legacyBridge.library.LibraryBridge
 import com.intellij.workspaceModel.ide.impl.legacyBridge.module.findModuleEntity
 import com.intellij.workspaceModel.ide.legacyBridge.ModuleBridge
+import org.cangnova.cangjie.analysis.decompiled.psi.CangJieDecompiledFileViewProvider
+import org.cangnova.cangjie.analysis.decompiled.psi.CjoFileDecompilers
 import org.cangnova.cangjie.analysis.api.impl.base.projectStructure.CaBaseResolutionScopeProvider
 import org.cangnova.cangjie.analysis.api.platform.projectStructure.CaDanglingFileModuleImpl
 import org.cangnova.cangjie.analysis.api.platform.projectStructure.CaProjectStructureSnapshot
@@ -78,6 +81,26 @@ import java.util.concurrent.atomic.AtomicLong
 class CaIdeProjectStructureState(
     private val project: Project,
 ) {
+    private val LOG = com.intellij.openapi.diagnostic.Logger.getInstance(CaIdeProjectStructureState::class.java)
+
+    /** 反编译兜底路径每个项目只观测一次，避免逐个 `.cjo` 根刷日志。 */
+    private val decompiledFallbackLogged = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * `CangJieDecompiledFileViewProvider.factory` —— 该 provider 用于构造反编译 PSI 的工厂。
+     *
+     * 见 [buildDecompiledPsiOrNull]：平台 `AbstractFileViewProvider.shouldCreatePsi()` 会拒绝为
+     * 仓颉 SDK 的 `.cjo` 库根创建 PSI，此时复用平台构造 provider 时传入的同一个工厂直接产出 PSI，
+     * 结果与平台自身路径完全一致（同一 provider、同一文件类型、同一物理性）。
+     */
+    private val decompiledFileFactory: java.lang.reflect.Field? = try {
+        CangJieDecompiledFileViewProvider::class.java
+            .getDeclaredField("factory")
+            .apply { isAccessible = true }
+    } catch (_: Throwable) {
+        null
+    }
+
     private val psiManager = PsiManager.getInstance(project)
     private val projectFileIndex = ProjectFileIndex.getInstance(project)
     private val projectRootManager = ProjectRootManager.getInstance(project)
@@ -699,7 +722,104 @@ class CaIdeProjectStructureState(
     }
 
     private fun toPsiFileSystemItem(file: VirtualFile): PsiFileSystemItem? {
-        return psiManager.findDirectory(file) ?: psiManager.findFile(file)
+        psiManager.findDirectory(file)?.let { return it }
+        psiManager.findFile(file)?.let { return it }
+        return buildDecompiledPsiOrNull(file)
+    }
+
+    /**
+     * 为「平台拒绝创建 PSI」的库根文件补一次创建。
+     *
+     * ## 问题
+     * 平台 `AbstractFileViewProvider.shouldCreatePsi()`：
+     * ```
+     * if (isPhysical() && file.isInLocalFileSystem()) {
+     *     PsiDirectory d = manager.findDirectory(file.parent)
+     *     if (d == null && !isInLibrarySource(file) && !isInLibraryClasses(file)) return false
+     * }
+     * ```
+     * 返回 false 时 `SingleRootFileViewProvider.createFile()` **静默返回 null**（连日志都没有），
+     * 于是 `PsiManager.findFile(...)` 恒为 null。
+     *
+     * 仓颉 SDK 的 `modules/<platform>/std` 下的 `.cjo` 是以**单文件**形式注册为项目库 COMPILED 根的
+     * （`CjWorkspaceModelSync.addPackageRoots`，与上游一致）。DevEco 下这些文件既不在内容根、
+     * 父目录也拿不到 `PsiDirectory`，文件级库根又未被 `FileIndexFacade` 认作库类根，
+     * 三重判定全部落空 → `binaryRoots` 恒空 → `CaIdeLibraryModule` 无法构建 →
+     * 分析快照构建抛错 → `import std.core` 永远无法解析。
+     *
+     * ## 处理
+     * 按平台自身的工厂语义补创建，不引入任何新的 PSI 形态：
+     * 1. 复用平台已缓存的 view provider（`CangJieDecompiledFileViewProvider`）里那个工厂，
+     *    直接产出反编译 PSI —— 与平台 `createFile()` 的结果逐字段一致，只是绕开了那道闸门；
+     * 2. 工厂不可得时，退回 `cjoFileDecompiler` EP 自建 provider 再取 PSI（非物理 provider
+     *    不适用上述闸门）。
+     *
+     * 两条路径最终都用 `forceCachedPsi` 回填平台 provider 缓存，使后续 `PsiManager.findFile`
+     * 也能命中同一个 PSI。
+     */
+    private fun buildDecompiledPsiOrNull(file: VirtualFile): PsiFile? {
+        val cachedProvider = try {
+            psiManager.findViewProvider(file) as? CangJieDecompiledFileViewProvider
+        } catch (_: Throwable) {
+            null
+        }
+
+        // 路径 1：复用平台 provider 的反编译工厂。
+        if (cachedProvider != null) {
+            val psi = try {
+                cachedProvider.getCachedPsi(cachedProvider.baseLanguage) ?: run {
+                    @Suppress("UNCHECKED_CAST")
+                    val factory = decompiledFileFactory?.get(cachedProvider)
+                        as? Function1<CangJieDecompiledFileViewProvider, PsiFile>
+                    factory?.invoke(cachedProvider)
+                }
+            } catch (_: Throwable) {
+                null
+            }
+            if (psi != null) {
+                cacheIntoPlatformProvider(cachedProvider, psi)
+                return psi
+            }
+        }
+
+        // 路径 2：cjoFileDecompiler EP 自建 provider（非物理 → 平台闸门不适用）。
+        return try {
+            val decompiler = CjoFileDecompilers.getInstance()
+                .find(file, CjoFileDecompilers.Full::class.java) ?: return null
+            val probe = decompiler.createFileViewProvider(file, psiManager, false)
+            val psi = probe.getPsi(probe.baseLanguage) ?: return null
+            if (cachedProvider != null) {
+                cacheIntoPlatformProvider(cachedProvider, psi)
+            }
+            psi
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun cacheIntoPlatformProvider(
+        provider: CangJieDecompiledFileViewProvider,
+        psi: PsiFile,
+    ) {
+        try {
+            provider.forceCachedPsi(psi)
+        } catch (_: Throwable) {
+        }
+        // 观测一次即可：库根的解析方式一旦确认，不需要逐个 `.cjo` 重复输出。
+        if (!decompiledFallbackLogged.compareAndSet(false, true)) return
+        val file = psi.virtualFile
+        LOG.info(
+            "CangJie decompiled PSI built outside the platform PSI gate: " +
+                "path=${file?.path}, " +
+                "provider=${provider.javaClass.simpleName}, " +
+                "baseLanguage=${provider.baseLanguage.id}, " +
+                "physical=${provider.isPhysical}, " +
+                "fileType=${file?.fileType?.name}(binary=${file?.fileType?.isBinary}), " +
+                "inLibraryClasses=${file != null && projectFileIndex.isInLibraryClasses(file)}, " +
+                "inLibrarySource=${file != null && projectFileIndex.isInLibrarySource(file)}, " +
+                "inLibrary=${file != null && projectFileIndex.isInLibrary(file)}, " +
+                "psiType=${psi.javaClass.simpleName}"
+        )
     }
 
     /**
