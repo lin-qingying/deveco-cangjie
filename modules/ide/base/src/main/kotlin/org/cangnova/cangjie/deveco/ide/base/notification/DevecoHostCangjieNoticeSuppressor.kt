@@ -55,12 +55,20 @@ import com.intellij.openapi.extensions.PluginId
  * 其中 `isPluginExist()` = `PluginManagerCore.getPlugin(PluginId.getId("com.huawei.cangjie-support-plugin")) != null`，
  * 通知组固定为 `Cangjie.Mgmt.Notification`（`STICKY_BALLOON`）。
  *
- * ## 为什么只能在这一层拦
+ * ## 为什么必须在两条总线上都注册
  *
- * 插件 id 由插件自身声明，**不可伪造**：本插件 id 为 `org.cangnova.cangjie.deveco`，
- * 无论怎么注册扩展点，`getPlugin("com.huawei.cangjie-support-plugin")` 都只会返回 null，
- * 宿主的判定分支无法改变。但通知是**标准 `Notification`**，可通过通知总线拦截——
- * 本类订阅 `Notifications` 主题，命中宿主该通知组时立即撤销。
+ * 反编译 `Notifications$Bus.doNotify`（`intellij.platform.ide.core.jar`）证实：
+ * **带 project 的通知只 fire 到 project 消息总线**，仅当 project 为 null/default 时才 fire 到
+ * application 总线。宿主的通知全部带 project —— 因此本类同时注册在
+ * `<applicationListeners>` 与 `<projectListeners>`（本插件的 plugin.xml），缺一不可。
+ *
+ * ## 为什么撤销要做三步
+ *
+ * 气泡由平台的 `NotificationManagerImpl` 在同一主题上与本项目监听器一并接收，
+ * 派发顺序没有契约，所以三个动作各自覆盖一种时序：
+ * `setSuppressShowingPopup(true)`（本监听器先于 UI 收到 → 阻止弹出）、
+ * `hideBalloon()`（UI 已弹出 → 收起）、`expire()`（从通知中心移除）。
+ * 通知的 `expire` 本身幂等（内部 AtomicBoolean），双总线收到两次也无害。
  *
  * ## 干预边界（刻意保守）
  *
@@ -78,7 +86,8 @@ class DevecoHostCangjieNoticeSuppressor : Notifications {
             "Suppressed host Cangjie plugin-management notice: " +
                 "group=$groupId, title=${notification.title ?: ""}"
         )
-        // 先收起气泡，再从通知中心移除，避免残留。
+        // 三步撤销，见类注释「为什么撤销要做三步」。
+        notification.setSuppressShowingPopup(true)
         notification.hideBalloon()
         notification.expire()
     }

@@ -1106,7 +1106,12 @@
                   topic="org.cangnova.cangjie.project.event.CjProjectListener"/>
         <listener class="org.cangnova.cangjie.macro.pipeline.MacroFileChangeListener"
                   topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
-    
+        <!-- 抑制宿主「请下载 Cangjie 插件」提示：带 project 的通知只 fire project 总线
+             （Notifications$Bus.doNotify 字节码实证），必须与 applicationListeners 双注册。 -->
+        <listener
+            class="org.cangnova.cangjie.deveco.ide.base.notification.DevecoHostCangjieNoticeSuppressor"
+            topic="com.intellij.notification.Notifications"/>
+
     </projectListeners>
 
     <!-- ===== 动作（telemetry.xml，移植 intellij-ide domain/telemetry） ===== -->
