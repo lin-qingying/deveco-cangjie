@@ -815,31 +815,37 @@
             defaultValue="false"
             restartRequired="false"/>
 
-        <!-- 分析平台 provider（deveco-analysis-entry.xml） -->
+        <!-- 分析平台 provider（上游 cangjie-analysis-entry.xml + cangjie-project-structure.xml 的 IDE 实现）。
+             历史教训：此处曾用 deveco 自研简化版（DevecoCaModuleProvider/DevecoCaDeclarationProviderFactory/
+             DevecoCaProjectStructureProvider）顶替上游实现——简化版只构造 source 模块、不构造
+             CaLibraryModule/CaBuiltinsModule，导致声明 provider 永远拿不到库侧 .cjo 反编译声明，
+             `import std.core.*` 等库引用全部 unresolved；CaIdeModuleProvider/CaIdeDeclarationProviderFactory
+             从未注册。现全部切回上游完整实现（CaIdeProjectStructureState 读 Workspace Model 的
+             完整模块族：source/library/librarySource/builtins/fallback）。 -->
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderFactory"
-            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaDeclarationProviderFactory"/>
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdeDeclarationProviderFactory"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderMerger"
-            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaDeclarationProviderMerger"/>
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdeDeclarationProviderMerger"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.packages.CangJiePackageProviderFactory"
-            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPackageProviderFactory"/>
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdePackageProviderFactory"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.packages.CangJiePackageProviderMerger"
-            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPackageProviderMerger"/>
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdePackageProviderMerger"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieAnnotationsResolverFactory"
-            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaAnnotationsResolverFactory"/>
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdeAnnotationsResolverFactory"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.CaPlatformSettings"
             serviceImplementation="org.cangnova.cangjie.deveco.ide.base.analysisApiPlatform.DevecoCaPlatformSettings"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CangJieProjectStructureProvider"
-            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.projectStructure.DevecoCaProjectStructureProvider"/>
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeProjectStructureProvider"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CaModuleProvider"
-            serviceImplementation="org.cangnova.cangjie.deveco.ide.base.projectStructure.DevecoCaModuleProvider"/>
+            serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.provider.CaIdeModuleProvider"/>
 
         <!-- Analysis API session / 诊断高亮（deveco-analysis-api-cfir-entry.xml 的一部分） -->
         <projectService
