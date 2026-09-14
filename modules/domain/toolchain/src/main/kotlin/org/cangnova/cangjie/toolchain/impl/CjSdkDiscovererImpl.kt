@@ -78,10 +78,15 @@ internal class CjSdkDiscovererImpl : CjSdkDiscoverer {
         return results.distinct()
     }
 
-    /** 从环境变量发现：CANGJIE_HOME / CANGJIE_SDK / PATH 中的 `bin` 父目录。 */
+    /** 从环境变量发现：DEVECO_CANGJIE_PATH / CANGJIE_HOME / CANGJIE_SDK / PATH 中的 `bin` 父目录。 */
     private fun discoverFromEnvironment(): List<Path> {
         val paths = mutableListOf<Path>()
 
+        // 官方 DevEco 插件的 SDK 根覆盖开关（对标 official sdk-mgmt 的
+        // CangjieSdkUtil.getSdkDefaultPath：`$DEVECO_CANGJIE_PATH` 或 `%USERPROFILE%/.cangjie-sdk`）。
+        System.getenv("DEVECO_CANGJIE_PATH")?.let { env ->
+            Paths.get(env).takeIf { it.exists() }?.let(paths::add)
+        }
         System.getenv("CANGJIE_HOME")?.let { home ->
             Paths.get(home).takeIf { it.exists() }?.let(paths::add)
         }
@@ -143,9 +148,10 @@ internal class CjSdkDiscovererImpl : CjSdkDiscoverer {
         val paths = mutableListOf<Path>()
         val userHome = System.getProperty("user.home") ?: return paths
 
-        // `.cangjie-sdk` 是 DevEco SDK Manager 的管理目录（<版本>/cangjie 布局），
-        // 必须覆盖（CjSdkDiscovererImpl 原版缺失，导致 DevEco 下自动发现永远落空）。
-        listOf(".cangjie", "cangjie", ".local/cangjie", "sdk/cangjie", ".cangjie-sdk").forEach { subPath ->
+        // `.cangjie-sdk` 是 DevEco SDK Manager 的管理目录（`<版本>/cangjie` 布局，即**鸿蒙**仓颉 SDK），
+        // 本插件只支持它，因此排在最前（CjSdkDetector 会按布局拒绝通用 SDK，顺序只影响优先级）。
+        // `.cangjie` / `cangjie` 等是通用仓颉 SDK 的常见位置，保留在后方以供识别与日志说明。
+        listOf(".cangjie-sdk", ".cangjie", "cangjie", ".local/cangjie", "sdk/cangjie").forEach { subPath ->
             paths.addAll(searchSdkPaths(Paths.get(userHome, subPath), recursive = true, maxDepth = 2))
         }
 

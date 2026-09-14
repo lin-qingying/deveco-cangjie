@@ -405,7 +405,6 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
      */
     private fun syncProjectStdlibLibrary(builder: MutableEntityStorage, project: CjProject) {
         val sdk = intellijProject.cjSdk
-        val stdlibDirectory = sdk?.stdlibPath?.toFile()
         val expectedLibraryName = sdk?.let(::stdlibLibraryName)
         val projectLibraryTableId = LibraryTableId.ProjectLibraryTableId
 
@@ -427,8 +426,17 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
             return
         }
 
-        if (stdlibDirectory == null || !stdlibDirectory.exists() || !stdlibDirectory.isDirectory) {
-            LOG.warn("Stdlib directory does not exist for SDK `${sdk.name}`: ${sdk.stdlibPath}")
+        // SDK 提供的库根：标准库模块目录 + 鸿蒙开发包目录（布局差异见 toolchain 的 CangjieSdkLayout）。
+        val libraryRootDirectories = sdk.libraryRootDirs
+            .map { it.toFile() }
+            .filter { it.exists() && it.isDirectory }
+
+        if (libraryRootDirectories.isEmpty()) {
+            LOG.warn(
+                "SDK `${sdk.name}` 不提供任何可用库根：kind=${sdk.layout.kind}, " +
+                    "target=${sdk.layout.target}, stdlibPath=${sdk.stdlibPath}。" +
+                    "期望的是鸿蒙仓颉 SDK（含 compiler/modules/<target> 与 build/<target>/ohos）。"
+            )
             projectStdlibLibraries
                 .filterNot { it in staleStdlibLibraries }
                 .forEach { library ->
@@ -445,11 +453,15 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
         val classesRoots = mutableListOf<LibraryRoot>()
         val sourcesRoots = mutableListOf<LibraryRoot>()
 
-        addPackageRoots(stdlibDirectory, classesRoots, sourcesRoots, urlManager)
+        libraryRootDirectories.forEach { rootDirectory ->
+            // SDK 库根只需要声明（.cjo）；原生产物（.so/.a）由构建链负责，不必进 IDE 库。
+            addPackageRoots(rootDirectory, classesRoots, sourcesRoots, urlManager, cjoOnly = true)
+        }
 
         if (classesRoots.isEmpty()) {
             LOG.warn(
-                "Stdlib directory `${stdlibDirectory.absolutePath}` for SDK `${sdk.name}` does not provide any classes roots"
+                "SDK library roots ${libraryRootDirectories.map { it.absolutePath }} for SDK `${sdk.name}` " +
+                    "do not provide any classes roots"
             )
             projectStdlibLibraries
                 .filterNot { it in staleStdlibLibraries }
@@ -482,7 +494,11 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
             )
         )
 
-        LOG.info("Registered stdlib project library `$libraryName` from SDK `${sdk.name}`")
+        LOG.info(
+            "Registered stdlib project library `$libraryName` from SDK `${sdk.name}` " +
+                "with ${classesRoots.size} classes roots from " +
+                libraryRootDirectories.map { it.absolutePath }
+        )
     }
 
     private fun stdlibLibraryName(sdk: org.cangnova.cangjie.toolchain.api.CjSdk): String {
@@ -1494,10 +1510,17 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
         pkgDir: File,
         classesRoots: MutableList<LibraryRoot>,
         sourcesRoots: MutableList<LibraryRoot>,
-        urlManager: com.intellij.platform.workspace.storage.url.VirtualFileUrlManager
+        urlManager: com.intellij.platform.workspace.storage.url.VirtualFileUrlManager,
+        /**
+         * 只收 `.cjo` 声明产物。
+         *
+         * SDK 提供的库根（标准库 / 鸿蒙开发包）只需要声明；`CJPM` 依赖包仍按原逻辑把
+         * `.a/.so/.dll/.lib` 一并纳入（供构建元数据使用）。
+         */
+        cjoOnly: Boolean = false
     ) {
         // 查找包中的编译产物
-        val compiledFiles = findCompiledFiles(pkgDir)
+        val compiledFiles = findCompiledFiles(pkgDir, cjoOnly)
 
         if (compiledFiles.isNotEmpty()) {
             // 有编译产物：添加编译产物作为 classes roots
@@ -1527,8 +1550,12 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
      *
      * 查找 .cjo, .a, .so, .dll, .dylib 等文件
      */
-    private fun findCompiledFiles(directory: File): List<File> {
-        val compiledExtensions = setOf(".cjo", ".a", ".so", ".dll", ".dylib", ".lib")
+    private fun findCompiledFiles(directory: File, cjoOnly: Boolean = false): List<File> {
+        val compiledExtensions = if (cjoOnly) {
+            setOf(".cjo")
+        } else {
+            setOf(".cjo", ".a", ".so", ".dll", ".dylib", ".lib")
+        }
         val result = mutableListOf<File>()
 
         if (!directory.isDirectory) {

@@ -48,44 +48,38 @@ data class CjSdk(
     val version: CangJieSdkVersion?,
     val isValid: Boolean,
 ) {
-    /** SDK 的可执行文件目录。 */
-    val binPath: Path get() = homePath.resolve("bin")
+    /**
+     * SDK 目录布局（鸿蒙 / 通用 / 未知）。
+     *
+     * 本插件只支持鸿蒙仓颉 SDK；通用 SDK 的拒绝原因见
+     * [CangjieSdkLayout.layoutRejectionReason]。
+     */
+    val layout: CangjieSdkLayout by lazy { CangjieSdkLayout.detect(homePath) }
+
+    /** 该 SDK 是否可被本插件用于 IDE 分析（仅形态判定，不含版本门槛）。 */
+    val isSupported: Boolean get() = layout.isUsable
+
+    /** SDK 的可执行文件目录（鸿蒙 SDK 为 `<root>/compiler/bin`）。 */
+    val binPath: Path get() = layout.binDir
 
     /**
-     * 标准库路径：依次探测 `{sdkHome}/modules/{os}_{arch}_{toolchain}`（toolchain 先
-     * `cjnative`——DevEco SDK Manager 下发的发行布局，实测
-     * `modules/windows_x86_64_cjnative/std.cjo`；再 `llvm`——上游 for-ide 假定布局），
-     * 都不存在时回退 `{sdkHome}/modules`。
+     * 需要注册为项目库的目录：标准库模块目录 + 鸿蒙开发包目录。
+     *
+     * 例如鸿蒙 SDK 会返回
+     * `[<root>/compiler/modules/<target>_llvm, <root>/build/<ohos target>/ohos]`，
+     * 前者提供 `std.*` 等标准库声明，后者提供 `ohos.*` 鸿蒙开发包声明。
+     */
+    val libraryRootDirs: List<Path> get() = layout.libraryRootDirs
+
+    /**
+     * 标准库模块目录（保留单目录语义，供只需主标准库的消费方使用）。
+     *
+     * 鸿蒙 SDK → `<root>/compiler/modules/<target>_llvm`；
+     * 通用 SDK → `<root>/modules/<os>_<arch>_cjnative|llvm`；
+     * 两者都不存在时回退 `<root>/modules`。
      */
     val stdlibPath: Path
-        get() {
-            val modulesDir = homePath.resolve("modules")
-            val platformBase = "${detectOS()}_${detectArch()}"
-            for (suffix in listOf("cjnative", "llvm")) {
-                val platformDir = modulesDir.resolve("${platformBase}_$suffix")
-                if (platformDir.exists()) return platformDir
-            }
-            return modulesDir
-        }
-
-    private fun detectOS(): String {
-        val osName = System.getProperty("os.name").lowercase()
-        return when {
-            osName.contains("win") -> "windows"
-            osName.contains("mac") || osName.contains("darwin") -> "darwin"
-            osName.contains("nux") -> "linux"
-            else -> "unknown"
-        }
-    }
-
-    private fun detectArch(): String {
-        val osArch = System.getProperty("os.arch").lowercase()
-        return when {
-            osArch.contains("aarch64") || osArch.contains("arm64") -> "aarch64"
-            osArch.contains("x86_64") || osArch.contains("amd64") -> "x86_64"
-            else -> "unknown"
-        }
-    }
+        get() = layout.modulesDir ?: homePath.resolve("modules")
 
     /**
      * 平台特定的可执行文件路径（Windows 自动补 `.exe`）。
@@ -113,5 +107,5 @@ data class CjSdk(
     override fun toString(): String = "$name ($version) at $homePath"
 
     /** SDK 运行环境变量（CANGJIE_HOME / PATH / 动态库路径）。 */
-    fun getEnvironment(): Map<String, String> = CangJieEnv.getInstance(homePath).getEnvVars()
+    fun getEnvironment(): Map<String, String> = CangJieEnv.getInstance(layout.toolchainHome).getEnvVars()
 }

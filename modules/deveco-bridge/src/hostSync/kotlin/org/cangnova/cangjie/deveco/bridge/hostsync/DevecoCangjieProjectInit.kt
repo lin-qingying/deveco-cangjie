@@ -48,8 +48,24 @@ class DevecoCangjieProjectInit : ProjectInit {
         }
     }
 
-    private fun pickRegisteredSdk(): CjSdk? =
-        CjSdkRegistry.getInstance().getAllSdks().firstOrNull { it.isValid }
+    /**
+     * 从注册表挑一个**受支持**的 SDK。
+     *
+     * 不能只信注册表里的 `isValid`（可能是历史版本写入的过期判定）：这里按
+     * [CjSdk.isSupported]（目录布局必须是鸿蒙仓颉 SDK）与 [CjSdk.isValid]（版本门槛）双重校验，
+     * 拿不到就交给自动发现，避免继续沿用通用 SDK。
+     */
+    private fun pickRegisteredSdk(): CjSdk? {
+        val registered = CjSdkRegistry.getInstance().getAllSdks()
+        val supported = registered.firstOrNull { it.isSupported && it.isValid }
+        if (supported == null && registered.isNotEmpty()) {
+            LOG.info(
+                "DevecoCangjie: 已登记的 SDK 均不是受支持的鸿蒙仓颉 SDK，改走自动发现；" +
+                    "已登记=${registered.map { "${it.name}@${it.homePath}(kind=${it.layout.kind},valid=${it.isValid})" }}"
+            )
+        }
+        return supported
+    }
 
     private fun discoverAndRegisterSdk(): CjSdk? {
         val registry = CjSdkRegistry.getInstance()
