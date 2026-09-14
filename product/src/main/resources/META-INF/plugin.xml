@@ -387,10 +387,18 @@
         <applicationService
             serviceInterface="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.DefaultCangJieLanguageVersionProvider"
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.DefaultCangJieLanguageVersionProviderWithLatestVersion"/>
-        <!-- cangjie-jps.xml 其余条目（jps.plugin、CangJieFacetType/FacetSettingsProvider/
-             FacetEditorProvider、sourceRootEditHandler ×4、versionInfoProvider）为 CJPM
-             工程的 JPS/facet/Project Structure 面板能力，DevEco（hvigor 工程）不消费，
-             调用侧均为可空安全，不平铺。 -->
+        <!-- cangjie-jps.xml 其余条目：facetType / CangJieFacetEditorProviderService /
+             sourceRootEditHandler ×4 / jps.plugin 属 CJPM 工程的 Project Structure 面板与
+             JPS 构建能力，DevEco（hvigor 工程）不消费，不平铺。
+             **但 CangJieFacetSettingsProvider 必须注册**：analysis 会话构建链
+             （LanguageVersionSettingsProvider.computeModuleLanguageVersionSettings，每次高亮）
+             经 CangJieFacetSettingsProvider.getInstance → project.service<T>() 取它，
+             未注册时 getService 抛 IllegalStateException("Cannot find service")（不是返回 null），
+             每次高亮刷一条 SEVERE——当初「调用侧可空安全」的判断被实测推翻。
+             Impl 在模块无 facet 挂载时安全返回 null/默认设置（CangJieFacetSettingsProviderImpl）。 -->
+        <projectService
+            serviceInterface="org.cangnova.cangjie.facet.CangJieFacetSettingsProvider"
+            serviceImplementation="org.cangnova.cangjie.facet.CangJieFacetSettingsProviderImpl"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.projectStructure.CangJieModuleDependentsProvider"
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.projectStructure.CaIdeModuleDependentsProvider"/>
