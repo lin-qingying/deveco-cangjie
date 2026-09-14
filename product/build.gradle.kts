@@ -21,6 +21,14 @@ val syncPlatformVersion = providers.gradleProperty("devecoSyncPlatformVersion")
 val cangjieIdeVersion = providers.gradleProperty("cangjieIdeVersion")
 val cangjieRootDir = rootProject.layout.projectDirectory.asFile.parentFile
 val cangjieFrontendRuntimeProjectPaths = listOf(
+    // FlatBuffers 生成类（PackageFormat / CachedASTFormat / CHIRFormat / BCHIRFormat /
+    // NodeFormat / MacroMsgFormat）。**必须打进 lib/**：
+    // cjo 反编译链的 `CjoBinaryFileReader.readPackageFqName` 在运行期直接引用
+    // `PackageFormat.Package`，而该调用包在 `runCatching {...}.getOrNull() ?: return null` 里,
+    // 一旦类缺失，`NoClassDefFoundError` 会被静默吞成 null（**不产生任何日志**）：
+    //   hasStub=false → 反编译 PSI 永不创建 → CaIdeLibraryModule.binaryRoots 为空
+    //   → 分析快照构建抛「库没有可用的二进制根」→ `import std.core` 无法解析。
+    ":flatbuffers-gen",
     ":common",
     ":util",
     ":analysis:cj-references",
