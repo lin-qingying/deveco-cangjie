@@ -28,7 +28,6 @@ import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.util.SystemInfo
 import com.intellij.util.text.SemVer
 import org.cangnova.cangjie.toolchain.CangJieSdkVersion
-import org.cangnova.cangjie.toolchain.api.CangjieSdkKind
 import org.cangnova.cangjie.toolchain.api.CangjieSdkLayout
 import org.cangnova.cangjie.toolchain.api.CjSdk
 import org.cangnova.cangjie.toolchain.api.CjSdkDetector
@@ -45,32 +44,36 @@ import kotlin.io.path.isDirectory
  * 移植自 intellij-ide `modules/domain/toolchain/impl/CjSdkDetectorImpl.kt`，
  * 并按 DevEco 形态改造：**只接受鸿蒙仓颉 SDK**（[CangjieSdkKind.HARMONY_OS]）。
  *
- * 判定分两层：
+ * 判定分三层：
  * 1. 形态（[isValidSdk]）—— 按目录布局判定，必须是 `compiler/` 布局 + `oh-uni-package.json`；
  *    通用仓颉 SDK（根下 `bin/` + `modules/`）直接拒绝（它没有 `ohos.*` 鸿蒙开发包）。
- * 2. 版本（[createSdk]）—— 工具链版本不低于 [MIN_SUPPORTED_VERSION]：上游分析链的 `.cjo`
+ * 2. **完整性（[isValidSdk]）** —— 继续核对必需部件是否真的在：组件清单可解析、`cjc` 可执行、
+ *    平台目标存在、标准库 `std` 目录下确有 `.cjo`（含 `std.core.cjo`）、鸿蒙开发包
+ *    `ohos.*.cjo` 存在。这两项声明正是插件注册给 Workspace Model 的库根，缺失会导致
+ *    「库没有可用的二进制根」或 `import std.core` 永不解析——此前是静默发生的，
+ *    现在前置为一条带明细的拒绝原因（见 [CangjieSdkLayout.inspect]）。
+ * 3. 版本（[createSdk]）—— 工具链版本不低于 [MIN_SUPPORTED_VERSION]：上游分析链的 `.cjo`
  *    解析面向上游 1.0.x 起的格式，更早产物（如 0.53.x）包名字段布局不同，会被解成 JSON
  *    元数据，导致库符号整体不解析。
  */
 internal class CjSdkDetectorImpl : CjSdkDetector {
     override val requiredExecutables: List<String> = listOf("cjc")
 
+    /**
+     * 形态 + 完整性双重判定。
+     *
+     * 不完整的 SDK 一律判为无效——宁可让 SDK 选择阶段明确报出缺哪一项，
+     * 也不要在解析阶段静默失败。失败原因以多行报告写进日志（含每一项的实测明细）。
+     */
     override fun isValidSdk(homePath: Path): Boolean {
         if (!homePath.exists() || !homePath.isDirectory()) return false
 
-        val layout = CangjieSdkLayout.detect(homePath)
-        val rejection = layout.layoutRejectionReason
-        if (rejection != null) {
-            LOG.info("Rejected Cangjie SDK at $homePath: $rejection")
+        val integrity = CangjieSdkLayout.detect(homePath).inspect()
+        if (!integrity.isComplete) {
+            LOG.info("Rejected Cangjie SDK at $homePath\n${integrity.report()}")
             return false
         }
-
-        val binDir = layout.binDir
-        if (!binDir.exists() || !binDir.isDirectory()) {
-            LOG.info("Rejected Cangjie SDK at $homePath: 可执行目录不存在（$binDir）")
-            return false
-        }
-        return checkRequiredExecutables(homePath).isEmpty()
+        return true
     }
 
     override fun detectVersion(homePath: Path): CangJieSdkVersion? {

@@ -6,6 +6,7 @@ import com.huawei.deveco.projectmodel.ohos.sync.syncinterface.ProjectInit
 import com.intellij.openapi.diagnostic.Logger
 import org.cangnova.cangjie.toolchain.api.CjProjectSdkConfig
 import org.cangnova.cangjie.toolchain.api.CjSdk
+import org.cangnova.cangjie.toolchain.api.CjSdkDetector
 import org.cangnova.cangjie.toolchain.api.CjSdkDiscoverer
 import org.cangnova.cangjie.toolchain.api.CjSdkRegistry
 
@@ -49,22 +50,35 @@ class DevecoCangjieProjectInit : ProjectInit {
     }
 
     /**
-     * 从注册表挑一个**受支持**的 SDK。
+     * 从注册表挑一个**受支持且完整**的 SDK。
      *
-     * 不能只信注册表里的 `isValid`（可能是历史版本写入的过期判定）：这里按
-     * [CjSdk.isSupported]（目录布局必须是鸿蒙仓颉 SDK）与 [CjSdk.isValid]（版本门槛）双重校验，
-     * 拿不到就交给自动发现，避免继续沿用通用 SDK。
+     * 不能只信注册表里的 `isValid` / `isSupported`（可能是历史版本写入的过期判定）：
+     * 这里按 `homePath` 现算——
+     * 1. [CjSdk.isSupported]：形态为鸿蒙仓颉 SDK，且必需部件齐全（标准库声明 + 鸿蒙开发包声明，
+     *    见 `CangjieSdkIntegrity`）；
+     * 2. 版本门槛：用检测器重算 `isValid`（≥1.0.0，`cjc --version`）。
+     *
+     * 一个都不满足就交给自动发现，避免继续沿用通用 SDK 或不完整的 SDK。
+     * 返回值保留**注册表里的实体**（其 `id` 是工程侧 `CjProjectSdkConfig` 的引用键）。
      */
     private fun pickRegisteredSdk(): CjSdk? {
         val registered = CjSdkRegistry.getInstance().getAllSdks()
-        val supported = registered.firstOrNull { it.isSupported && it.isValid }
-        if (supported == null && registered.isNotEmpty()) {
-            LOG.info(
-                "DevecoCangjie: 已登记的 SDK 均不是受支持的鸿蒙仓颉 SDK，改走自动发现；" +
-                    "已登记=${registered.map { "${it.name}@${it.homePath}(kind=${it.layout.kind},valid=${it.isValid})" }}"
-            )
+        if (registered.isEmpty()) return null
+
+        val detector = CjSdkDetector.getInstance()
+            ?: return registered.firstOrNull { it.isSupported && it.isValid }
+
+        for (sdk in registered) {
+            if (!sdk.isSupported) continue
+            val fresh = detector.createSdk(sdk.homePath, sdk.name)
+            if (fresh?.isValid == true) return sdk
         }
-        return supported
+
+        LOG.info(
+            "DevecoCangjie: 已登记的 SDK 均不可用，改走自动发现；已登记=" +
+                registered.joinToString("; ") { "${it.name}@${it.homePath} -> ${it.integrity.summary}" }
+        )
+        return null
     }
 
     private fun discoverAndRegisterSdk(): CjSdk? {

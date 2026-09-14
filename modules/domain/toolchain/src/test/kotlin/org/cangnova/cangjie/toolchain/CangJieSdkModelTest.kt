@@ -48,24 +48,43 @@ class CangJieSdkModelTest {
     }
 
     @Test
-    fun `detector accepts home with executable cjc and rejects incomplete home`() {
+    fun `detector accepts complete harmony sdk and rejects generic layout`() {
         val detector = CjSdkDetectorImpl()
 
         withTempDir { home ->
             assertTrue(!detector.isValidSdk(home.toPath()), "空目录不是有效 SDK")
-            assertEquals(listOf("cjc"), detector.checkRequiredExecutables(home.toPath()))
 
+            // 通用布局（`bin` + `modules`）被形态判定拒绝：没有鸿蒙开发包 `ohos.*`
             createExecutable(home, "cjc")
-            assertTrue(detector.isValidSdk(home.toPath()), "含 bin/cjc 的目录应是有效 SDK")
+            assertTrue(!detector.isValidSdk(home.toPath()), "通用布局应被拒绝")
+
+            // 补成完整鸿蒙 SDK 才通过
+            createHarmonySdk(home)
+            assertTrue(detector.isValidSdk(home.toPath()), "完整鸿蒙 SDK 应有效")
             assertTrue(detector.checkRequiredExecutables(home.toPath()).isEmpty())
         }
     }
 
     @Test
-    fun `sdk exposes bin stdlib executable and env`() {
+    fun `detector rejects harmony sdk missing stdlib or ohos declarations`() {
+        val detector = CjSdkDetectorImpl()
+
+        withTempDir { home ->
+            createHarmonySdk(home, withStdCjo = false)
+            assertTrue(!detector.isValidSdk(home.toPath()), "标准库声明缺失时不可用")
+        }
+
+        withTempDir { home ->
+            createHarmonySdk(home, withOhosPackage = false)
+            assertTrue(!detector.isValidSdk(home.toPath()), "鸿蒙开发包声明缺失时不可用")
+        }
+    }
+
+    @Test
+    fun `sdk exposes layout driven paths for generic and harmony layouts`() {
         withTempDir { home ->
             createExecutable(home, "cjc")
-            val sdk = CjSdk(
+            val generic = CjSdk(
                 id = "CangJie-1.0.1",
                 name = "CangJie 1.0.1",
                 homePath = home.toPath(),
@@ -73,11 +92,31 @@ class CangJieSdkModelTest {
                 isValid = true,
             )
 
-            assertEquals(File(home, "bin").path, sdk.binPath.toString())
-            assertTrue(sdk.getExecutable("cjc").toString().startsWith(File(home, "bin").path))
+            assertEquals(File(home, "bin").path, generic.binPath.toString())
+            assertTrue(generic.getExecutable("cjc").toString().startsWith(File(home, "bin").path))
             // 无平台子目录时 stdlib 回退到 modules
-            assertEquals(File(home, "modules").path, sdk.stdlibPath.toString())
-            assertEquals(home.path, sdk.getEnvironment()["CANGJIE_HOME"])
+            assertEquals(File(home, "modules").path, generic.stdlibPath.toString())
+            assertEquals(home.path, generic.getEnvironment()["CANGJIE_HOME"])
+        }
+
+        withTempDir { home ->
+            createHarmonySdk(home)
+            val harmony = CjSdk(
+                id = "CangJie-1.0.5",
+                name = "CangJie 1.0.5",
+                homePath = home.toPath(),
+                version = null,
+                isValid = true,
+            )
+
+            // 鸿蒙布局：工具链根为 compiler，可执行在 compiler/bin，标准库在 compiler/modules/<target>/std
+            assertEquals(File(home, "compiler/bin").path, harmony.binPath.toString())
+            assertEquals(
+                File(home, "compiler/modules/$HARMONY_TARGET/std").path,
+                harmony.stdlibPath.toString(),
+            )
+            assertEquals(File(home, "compiler").path, harmony.getEnvironment()["CANGJIE_HOME"])
+            assertEquals(2, harmony.libraryRootDirs.size, "库根 = 标准库 + 鸿蒙开发包")
         }
     }
 
@@ -91,11 +130,48 @@ class CangJieSdkModelTest {
     }
 
     private fun createExecutable(home: File, name: String) {
+        createExecutableAt(File(home, "bin"), name)
+    }
+
+    private fun createExecutableAt(binDir: File, name: String) {
         val fileName = if (System.getProperty("os.name").lowercase().contains("win")) "$name.exe" else name
-        val binDir = File(home, "bin").apply { mkdirs() }
+        binDir.mkdirs()
         File(binDir, fileName).apply {
             writeText("")
             setExecutable(true)
         }
+    }
+
+    /**
+     * 造一个完整的鸿蒙仓颉 SDK 目录骨架（`compiler/` 布局 + 组件清单 + 标准库 + 鸿蒙开发包）。
+     *
+     * 目标固定用 [HARMONY_TARGET]——它在 `CangjieSdkLayout` 的鸿蒙设备目标优先级列表内，
+     * 因此不受测试机宿主平台影响。
+     */
+    private fun createHarmonySdk(
+        home: File,
+        withStdCjo: Boolean = true,
+        withOhosPackage: Boolean = true,
+    ) {
+        File(home, "oh-uni-package.json").writeText(
+            """{"apiVersion":"15","displayName":"Cangjie","version":"1.0.5","releaseType":"Release"}"""
+        )
+        createExecutableAt(File(home, "compiler/bin"), "cjc")
+        createExecutableAt(File(home, "compiler/bin"), "cjc-frontend")
+
+        val stdDir = File(home, "compiler/modules/$HARMONY_TARGET/std").apply { mkdirs() }
+        if (withStdCjo) {
+            File(stdDir, "std.core.cjo").writeText("")
+        }
+
+        if (withOhosPackage) {
+            val ohosDir = File(home, "build/$HARMONY_TARGET/ohos").apply { mkdirs() }
+            File(ohosDir, "ohos.ability.cjo").writeText("")
+        }
+    }
+
+    private companion object {
+        /** `CangjieSdkLayout` 鸿蒙设备目标优先级中的第一项，跨宿主平台稳定。 */
+        const val HARMONY_TARGET = "linux_ohos_aarch64_llvm"
     }
 }

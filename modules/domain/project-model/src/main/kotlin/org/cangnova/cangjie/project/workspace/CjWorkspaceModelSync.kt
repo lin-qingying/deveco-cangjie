@@ -433,9 +433,9 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
 
         if (libraryRootDirectories.isEmpty()) {
             LOG.warn(
-                "SDK `${sdk.name}` 不提供任何可用库根：kind=${sdk.layout.kind}, " +
-                    "target=${sdk.layout.target}, stdlibPath=${sdk.stdlibPath}。" +
-                    "期望的是鸿蒙仓颉 SDK（含 compiler/modules/<target> 与 build/<target>/ohos）。"
+                "SDK `${sdk.name}` 不提供任何可用库根，跳过库注册（kind=${sdk.layout.kind}, " +
+                    "target=${sdk.layout.target}, stdlibPath=${sdk.stdlibPath}）。\n" +
+                    sdk.integrity.report()
             )
             projectStdlibLibraries
                 .filterNot { it in staleStdlibLibraries }
@@ -461,7 +461,7 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
         if (classesRoots.isEmpty()) {
             LOG.warn(
                 "SDK library roots ${libraryRootDirectories.map { it.absolutePath }} for SDK `${sdk.name}` " +
-                    "do not provide any classes roots"
+                    "do not provide any classes roots\n" + sdk.integrity.report()
             )
             projectStdlibLibraries
                 .filterNot { it in staleStdlibLibraries }

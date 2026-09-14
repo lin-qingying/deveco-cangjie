@@ -56,8 +56,17 @@ data class CjSdk(
      */
     val layout: CangjieSdkLayout by lazy { CangjieSdkLayout.detect(homePath) }
 
-    /** 该 SDK 是否可被本插件用于 IDE 分析（仅形态判定，不含版本门槛）。 */
-    val isSupported: Boolean get() = layout.isUsable
+    /**
+     * 完整性校验结果：必需部件（组件清单 / 编译器 / 平台目标 / 标准库声明 /
+     * 鸿蒙开发包声明）是否齐全。报告文案见 [CangjieSdkIntegrity.report]。
+     */
+    val integrity: CangjieSdkIntegrity by lazy { layout.inspect() }
+
+    /** 该 SDK 是否可被本插件用于 IDE 分析：形态受支持且必需部件齐全（不含版本门槛）。 */
+    val isSupported: Boolean get() = integrity.isComplete
+
+    /** 因不可用而拒绝的原因（格式化的多行报告）；[isSupported] 为 true 时为 null。 */
+    val unsupportedReason: String? get() = if (isSupported) null else integrity.report()
 
     /** SDK 的可执行文件目录（鸿蒙 SDK 为 `<root>/compiler/bin`）。 */
     val binPath: Path get() = layout.binDir

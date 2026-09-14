@@ -25,6 +25,7 @@
 package org.cangnova.cangjie.toolchain.api
 
 import com.intellij.openapi.util.SystemInfo
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.exists
 import kotlin.io.path.isDirectory
@@ -103,6 +104,9 @@ class CangjieSdkLayout private constructor(
     /** 鸿蒙标识文件 `oh-uni-package.json`。 */
     val ohUniPackageFile: Path = root.resolve(OH_UNI_PACKAGE_FILE)
 
+    /** 鸿蒙组件清单的解析结果；文件缺失或不可解析时为 `null`。 */
+    val ohUniPackageInfo: OhUniPackageInfo? by lazy { parseOhUniPackage(ohUniPackageFile) }
+
     /** 选中用于 IDE 分析的目标（如 `linux_ohos_aarch64_llvm`）。 */
     val target: String? = selectTarget()
 
@@ -110,10 +114,27 @@ class CangjieSdkLayout private constructor(
     val modulesDir: Path? = target?.let { toolchainHome.resolve(MODULES_DIR).resolve(it) }
         ?.takeIf { it.exists() && it.isDirectory() }
 
-    /** 鸿蒙开发包根：`<root>/build/<ohos target>/ohos`。 */
-    val ohosPackagesDir: Path? = target?.let { t ->
-        listOf(root.resolve(BUILD_DIR).resolve(t).resolve(OHOS_DIR))
-            .firstOrNull { it.exists() && it.isDirectory() }
+    /**
+     * 鸿蒙开发包根，两级查找：
+     * 1. `<root>/build/<选中的 target>/ohos`（常规，目标名与 `compiler/modules` 一致）；
+     * 2. 回退 `build/<任一 target>/ohos` 中声明最全的一个（按 `.cjo` 数量取最多）——部分 SDK 的
+     *    `build` 目录按宿主三元组命名（如 `x86_64-w64-mingw32`），与模块目标名不一致。
+     */
+    val ohosPackagesDir: Path? = run {
+        val byTarget = target
+            ?.let { root.resolve(BUILD_DIR).resolve(it).resolve(OHOS_DIR) }
+            ?.takeIf { it.exists() && it.isDirectory() }
+        if (byTarget != null) return@run byTarget
+
+        val buildDir = root.resolve(BUILD_DIR)
+        if (!buildDir.exists() || !buildDir.isDirectory()) return@run null
+        runCatching {
+            buildDir.listDirectoryEntries()
+                .filter { it.isDirectory() }
+                .map { it.resolve(OHOS_DIR) }
+                .filter { it.exists() && it.isDirectory() }
+                .maxByOrNull { collectCjoFiles(it).size }
+        }.getOrNull()
     }
 
     /** 宏目录（宿主侧 `macro` 目录），鸿蒙 SDK 位于 `build/<host-triple>/macro`。 */
@@ -148,6 +169,181 @@ class CangjieSdkLayout private constructor(
     /** 是否可作为 IDE 分析的 SDK 使用（仅形态层面，不含版本门槛）。 */
     val isUsable: Boolean
         get() = layoutRejectionReason == null && modulesDir != null
+
+    /** 标准库模块目录：`<toolchainHome>/modules/<target>/std`。 */
+    val stdDir: Path? = modulesDir?.resolve(STD_DIR)
+
+    /** 标准库声明（`std` 目录下的 `.cjo`）。非空是 `import std.core` 能解析的前提。 */
+    val stdCjoFiles: List<Path> by lazy { collectCjoFiles(stdDir) }
+
+    /** 鸿蒙开发包声明（`build/<ohos target>/ohos/ohos.*.cjo`）。 */
+    val ohosCjoFiles: List<Path> by lazy { collectCjoFiles(ohosPackagesDir) }
+
+    /** 宏产物（`build/<host triple>/macro/ohos` 目录下的 `.cjo`）。 */
+    val macroCjoFiles: List<Path> by lazy { collectCjoFiles(macroDir) }
+
+    /** 标准库之外的附加模块目录名（`encoding` / `net` / `crypto` …）。 */
+    val additionalModuleNames: List<String> by lazy {
+        val dir = modulesDir ?: return@lazy emptyList()
+        runCatching {
+            dir.listDirectoryEntries()
+                .filter { it.isDirectory() && it.name != STD_DIR }
+                .map { it.name }
+                .sorted()
+        }.getOrDefault(emptyList())
+    }
+
+    /** 编译器主可执行文件（`compiler/bin/cjc[.exe]`）。 */
+    val cjcExecutable: Path
+        get() = binDir.resolve(if (SystemInfo.isWindows) "cjc.exe" else "cjc")
+
+    /** 编译器前端（`compiler/bin/cjc-frontend[.exe]`）。 */
+    val cjcFrontendExecutable: Path
+        get() = binDir.resolve(if (SystemInfo.isWindows) "cjc-frontend.exe" else "cjc-frontend")
+
+    /** SDK 根目录下的组件清单文件是否存在。 */
+    val hasOhUniPackageFile: Boolean get() = ohUniPackageFile.exists()
+
+    /**
+     * 执行完整性校验：逐项核对本 SDK 是否**真的具备**建立仓颉解析所需的部件。
+     *
+     * 与 [isUsable] 的区别是要害所在：`isUsable` 只看布局形态（目录在不在），
+     * 而这里继续核对**声明是否真的有**——标准库 `std` 目录下的 `.cjo`（含 `std.core.cjo`）
+     * 与鸿蒙开发包 `ohos.*.cjo` 各自非空。二者正是插件要注册进 Workspace Model
+     * 的库根（见 [libraryRootDirs]）；任一为空，编辑器侧会静默出现
+     * 「库没有可用的二进制根」或 `import std.core` 永不解析。
+     *
+     * 形态不符时不做后续判定，只返回一条明确的拒绝原因。
+     */
+    fun inspect(): CangjieSdkIntegrity {
+        if (kind != CangjieSdkKind.HARMONY_OS) {
+            val reason = layoutRejectionReason ?: "无法识别的目录布局"
+            return CangjieSdkIntegrity(
+                listOf(
+                    SdkCheckResult(
+                        name = "SDK 形态",
+                        severity = SdkCheckSeverity.REQUIRED,
+                        passed = false,
+                        detail = reason,
+                    )
+                )
+            )
+        }
+
+        val info = ohUniPackageInfo
+        val hasVersionField = info != null && (info.version != null || info.apiVersion != null)
+        val manifestDetail = when {
+            !hasOhUniPackageFile -> "文件不存在：$ohUniPackageFile"
+            info == null -> "文件无法解析：$ohUniPackageFile"
+            !hasVersionField -> "清单缺少 version/apiVersion 字段：$ohUniPackageFile"
+            else -> "displayName=${info.displayName ?: "-"}, version=${info.version ?: "-"}, " +
+                "apiVersion=${info.apiVersion ?: "-"}"
+        }
+
+        val currentTarget = target
+        val targetDetail = currentTarget
+            ?: "在 $toolchainHome/$MODULES_DIR 下找不到任何目标目录"
+
+        val stdPathText = stdDir?.toString() ?: "目录不存在"
+        val stdDetail = if (stdCjoFiles.isNotEmpty()) {
+            "${stdCjoFiles.size} 个 .cjo（$stdDir）"
+        } else {
+            "无 .cjo：$stdPathText"
+        }
+
+        val hasStdCore = stdCjoFiles.any { it.name == STD_CORE_FILE }
+        val stdCoreDetail = if (hasStdCore) {
+            "存在（import std.core 的声明来源）"
+        } else {
+            "缺失：$stdPathText/$STD_CORE_FILE"
+        }
+
+        val ohosPathText = ohosPackagesDir?.toString()
+            ?: "在 $root/$BUILD_DIR/*/$OHOS_DIR 下找不到鸿蒙开发包目录"
+        val ohosDetail = if (ohosCjoFiles.isNotEmpty()) {
+            "${ohosCjoFiles.size} 个 .cjo（$ohosPathText）"
+        } else {
+            "无 .cjo：$ohosPathText"
+        }
+
+        val additionalModulesDetail = if (additionalModuleNames.isEmpty()) {
+            "$MODULES_DIR/<target> 下除 $STD_DIR 外没有其它模块目录"
+        } else {
+            additionalModuleNames.joinToString(", ")
+        }
+
+        val macroPathText = macroDir?.toString() ?: "$BUILD_DIR/<host triple>/$MACRO_DIR 不存在"
+        val macroDetail = if (macroCjoFiles.isNotEmpty()) {
+            "${macroCjoFiles.size} 个 .cjo（$macroPathText）"
+        } else {
+            "无宏 .cjo：$macroPathText"
+        }
+
+        val checks = listOf(
+            SdkCheckResult(
+                name = "SDK 形态",
+                severity = SdkCheckSeverity.REQUIRED,
+                passed = true,
+                detail = "鸿蒙仓颉 SDK（工具链根 $toolchainHome）",
+            ),
+            SdkCheckResult(
+                name = "鸿蒙组件清单 $OH_UNI_PACKAGE_FILE",
+                severity = SdkCheckSeverity.REQUIRED,
+                passed = hasVersionField,
+                detail = manifestDetail,
+            ),
+            SdkCheckResult(
+                name = "编译器 cjc",
+                severity = SdkCheckSeverity.REQUIRED,
+                passed = cjcExecutable.exists(),
+                detail = if (cjcExecutable.exists()) cjcExecutable.toString() else "缺失：$cjcExecutable",
+            ),
+            SdkCheckResult(
+                name = "编译器前端 cjc-frontend",
+                severity = SdkCheckSeverity.RECOMMENDED,
+                passed = cjcFrontendExecutable.exists(),
+                detail = if (cjcFrontendExecutable.exists()) "存在" else "缺失：$cjcFrontendExecutable",
+            ),
+            SdkCheckResult(
+                name = "平台目标 $MODULES_DIR/<target>",
+                severity = SdkCheckSeverity.REQUIRED,
+                passed = currentTarget != null,
+                detail = targetDetail,
+            ),
+            SdkCheckResult(
+                name = "标准库声明 $MODULES_DIR/<target>/$STD_DIR",
+                severity = SdkCheckSeverity.REQUIRED,
+                passed = stdCjoFiles.isNotEmpty(),
+                detail = stdDetail,
+            ),
+            SdkCheckResult(
+                name = "标准库核心 $STD_CORE_FILE",
+                severity = SdkCheckSeverity.REQUIRED,
+                passed = hasStdCore,
+                detail = stdCoreDetail,
+            ),
+            SdkCheckResult(
+                name = "鸿蒙开发包 $OHOS_DIR/$OHOS_PACKAGE_PREFIX*",
+                severity = SdkCheckSeverity.REQUIRED,
+                passed = ohosCjoFiles.any { it.name.startsWith(OHOS_PACKAGE_PREFIX) },
+                detail = ohosDetail,
+            ),
+            SdkCheckResult(
+                name = "标准库附加模块",
+                severity = SdkCheckSeverity.RECOMMENDED,
+                passed = additionalModuleNames.isNotEmpty(),
+                detail = additionalModulesDetail,
+            ),
+            SdkCheckResult(
+                name = "宏产物 $MACRO_DIR/$OHOS_DIR",
+                severity = SdkCheckSeverity.RECOMMENDED,
+                passed = macroCjoFiles.isNotEmpty(),
+                detail = macroDetail,
+            ),
+        )
+
+        return CangjieSdkIntegrity(checks)
+    }
 
     override fun toString(): String =
         "CangjieSdkLayout(kind=$kind, target=$target, toolchainHome=$toolchainHome)"
@@ -198,6 +394,18 @@ class CangjieSdkLayout private constructor(
         const val OHOS_DIR: String = "ohos"
         const val MACRO_DIR: String = "macro"
 
+        /** 标准库模块目录名（`modules/<target>/std`）。 */
+        const val STD_DIR: String = "std"
+
+        /** 标准库核心声明文件名（`import std.core` 的直接依据）。 */
+        const val STD_CORE_FILE: String = "std.core.cjo"
+
+        /** 鸿蒙开发包文件名前缀（`ohos.ability.cjo`、`ohos.component.cjo` …）。 */
+        const val OHOS_PACKAGE_PREFIX: String = "ohos."
+
+        /** 仓颉编译产物扩展名。 */
+        const val CJO_EXTENSION: String = ".cjo"
+
         /** 目标覆盖开关（调试用，默认不设）。 */
         const val TARGET_OVERRIDE_PROPERTY: String = "cangjie.sdk.target"
 
@@ -224,5 +432,63 @@ class CangjieSdkLayout private constructor(
 
             return CangjieSdkKind.UNKNOWN
         }
+
+        /**
+         * 收集目录下的 `.cjo` 文件（递归至多 [maxDepth] 层）。
+         *
+         * 目录形态在同版本内稳定（`std/`、`ohos/` 下均为平铺文件），但不同 SDK 版本
+         * 可能按包分层，故保留有限递归；读目录失败按「没有文件」处理，不抛异常。
+         */
+        private fun collectCjoFiles(dir: Path?, maxDepth: Int = 3): List<Path> {
+            if (dir == null || !dir.exists() || !dir.isDirectory()) return emptyList()
+            val result = mutableListOf<Path>()
+            fun visit(current: Path, depth: Int) {
+                val entries = runCatching { current.listDirectoryEntries() }.getOrNull() ?: return
+                for (entry in entries) {
+                    if (entry.isDirectory()) {
+                        if (depth < maxDepth) visit(entry, depth + 1)
+                    } else if (entry.name.endsWith(CJO_EXTENSION)) {
+                        result.add(entry)
+                    }
+                }
+            }
+            visit(dir, 1)
+            return result
+        }
     }
+}
+
+/**
+ * `oh-uni-package.json` 的轻量解析结果。
+ *
+ * 只取完整性校验与展示需要的字段。该文件是 DevEco SDK Manager 生成的单层组件清单，
+ * 形如 `{"apiVersion":"15","displayName":"Cangjie","version":"5.0.5.165","releaseType":"Beta2"}`，
+ * 因此不引入 JSON 依赖，直接按字段名提取。
+ */
+data class OhUniPackageInfo(
+    val displayName: String?,
+    val version: String?,
+    val apiVersion: String?,
+    val releaseType: String?,
+)
+
+/** 解析 `oh-uni-package.json`；文件缺失、为空或读取失败时返回 `null`。 */
+private fun parseOhUniPackage(file: Path): OhUniPackageInfo? {
+    if (!file.exists()) return null
+    val text = runCatching { Files.readString(file) }.getOrNull() ?: return null
+    if (text.isBlank()) return null
+
+    fun field(name: String): String? =
+        Regex("\"$name\"\\s*:\\s*\"([^\"]*)\"")
+            .find(text)
+            ?.groupValues
+            ?.get(1)
+            ?.takeIf { it.isNotBlank() }
+
+    return OhUniPackageInfo(
+        displayName = field("displayName"),
+        version = field("version"),
+        apiVersion = field("apiVersion"),
+        releaseType = field("releaseType"),
+    )
 }

@@ -4,8 +4,11 @@ import com.huawei.hvigor.api.HvigorExtendEnvProvider
 import com.intellij.ide.plugins.PluginManagerCore
 import com.intellij.openapi.application.ApplicationInfo
 import com.intellij.openapi.application.PathManager
+import com.intellij.openapi.diagnostic.Logger
 import com.intellij.openapi.extensions.PluginId
 import com.intellij.openapi.util.SystemInfo
+import org.cangnova.cangjie.toolchain.api.CangjieSdkKind
+import org.cangnova.cangjie.toolchain.api.CangjieSdkLayout
 import org.cangnova.cangjie.toolchain.api.CjSdkDetector
 import org.cangnova.cangjie.toolchain.api.CjSdkDiscoverer
 import java.io.File
@@ -116,12 +119,34 @@ class DevEcoCangjieBuildEnvProvider : HvigorExtendEnvProvider {
             ?.firstOrNull { it.isValidCangjieSdk() }
     }
 
-    /** hvigor 侧 `getSdkUniJsonPath` 的判定条件：目录内含组件清单文件。 */
-    private fun File.isValidCangjieSdk(): Boolean =
-        isDirectory &&
-            (File(this, "oh-uni-package.json").isFile || File(this, "uni-package.json").isFile)
+    /**
+     * hvigor 侧只需要「目录 + 组件清单」即可定位 SDK（它自己不校验完整性，也不校验 apiVersion）。
+     *
+     * 这里先按鸿蒙仓颉 SDK 布局判定（与 IDE 分析侧同一套形态标准），不匹配时退回
+     * 「存在组件清单」的宽松条件——构建链不该因为 SDK 少一个附加模块而定位失败。
+     * 但若形态匹配而**完整性**不通过（缺标准库声明或鸿蒙开发包声明），记一条告警：
+     * 这种 SDK 构建侧还能用，IDE 分析侧会被 `CjSdkDetectorImpl` 拒绝。
+     */
+    private fun File.isValidCangjieSdk(): Boolean {
+        if (!isDirectory) return false
+
+        val layout = CangjieSdkLayout.detect(toPath())
+        if (layout.kind == CangjieSdkKind.HARMONY_OS) {
+            val integrity = layout.inspect()
+            if (!integrity.isComplete) {
+                LOG.warn(
+                    "仓颉 SDK 不完整，构建侧仍可用但 IDE 分析会被拒绝：$path\n${integrity.report()}"
+                )
+            }
+            return true
+        }
+
+        return File(this, "oh-uni-package.json").isFile || File(this, "uni-package.json").isFile
+    }
 
     private companion object {
+        val LOG: Logger = Logger.getInstance(DevEcoCangjieBuildEnvProvider::class.java)
+
         const val PLUGIN_ID = "org.cangnova.cangjie.deveco"
         const val KEY_CONFIG_PATH = "DEVECO_CANGJIE_CONFIG_PATH"
         const val KEY_PLUGIN_ENABLED = "DEVECO_CANGJIE_PLUGIN_ENABLED"
