@@ -169,3 +169,57 @@ CjoBinaryFileReader.readPackageFqName 取 fullPkgName?（仅判非空）
   `config/options/cangjie-sdks.xml` 里的通用 SDK 登记项。
 - **前置条件**：本机现有鸿蒙 SDK 的工具链版本为 `0.53.20`，会被版本门槛拒绝；
   需要装 **1.0.x 及以上的鸿蒙仓颉 SDK** 才能实际启用（与「跟随上游 1.0.x」的决策一致）。
+
+---
+
+## 9. SDK 完整性校验（部件级核对）
+
+第 8 节的判定只到「形态 + 可执行 + 版本」——**目录像不等于部件在**。一个只放了
+`compiler/` 与 `oh-uni-package.json` 的空壳目录也会被判为有效，随后在解析阶段静默失败
+（「库没有可用的二进制根」或 `import std.core` 永不解析）。本节补上这一层。
+
+### 9.1 检查项
+
+| 级别 | 检查项 | 判据 | 缺失后果 |
+|---|---|---|---|
+| 必需 | SDK 形态 | `compiler/` 布局 | 不是鸿蒙 SDK，后续判定无意义 |
+| 必需 | 鸿蒙组件清单 | `oh-uni-package.json` 可解析出 `version`/`apiVersion` | 无法确认组件身份（空壳目录） |
+| 必需 | 编译器 | `compiler/bin/cjc[.exe]` | 取不到版本、无法编译 |
+| 必需 | 平台目标 | `compiler/modules/<target>` | 没有标准库定位基准 |
+| 必需 | 标准库声明 | `compiler/modules/<target>/std` 下有 `.cjo` | `std.*` 全部不解析 |
+| 必需 | 标准库核心 | `std.core.cjo` 存在 | `import std.core` 不解析 |
+| 必需 | 鸿蒙开发包声明 | `build/<ohos target>/ohos` 下有 `ohos.*.cjo` | `ohos.*` 无声明 |
+| 建议 | 编译器前端 | `compiler/bin/cjc-frontend[.exe]` | 部分工具链调用受限 |
+| 建议 | 标准库附加模块 | `modules/<target>` 下 std 之外存在模块目录 | 扩展模块无声明 |
+| 建议 | 宏产物 | `build/<host triple>/macro/ohos` 下有 `.cjo` | 宏展开受限 |
+
+必需项与 `libraryRootDirs` 一一对应——即：**校验通过 ⇔ 插件注册的两个库根都非空**。
+
+### 9.2 落地位置
+
+| 内容 | 位置 |
+|---|---|
+| 检查项模型 + 报告文案（`SdkCheckResult` / `CangjieSdkIntegrity`） | **新增** `toolchain/api/CangjieSdkIntegrity.kt` |
+| 部件采集（清单解析、`std`/`ohos`/`macro` 的 `.cjo` 清单、`ohos` 目录跨 target 兜底）+ `inspect()` | `toolchain/api/CangjieSdkLayout.kt` |
+| 门控前置：`isValidSdk` = 形态 + 完整性，失败输出多行报告 | `toolchain/impl/CjSdkDetectorImpl.kt` |
+| `CjSdk.integrity` / `unsupportedReason`；`isSupported` 收紧 | `toolchain/api/CjSdk.kt` |
+| 工程自动分配按 `homePath` 现算（完整性 + 版本），不采信注册表过期判定 | `deveco-bridge/.../hostsync/DevecoCangjieProjectInit.kt` |
+| 库根缺失 / 无 classes root 时附带完整性报告 | `project-model/.../workspace/CjWorkspaceModelSync.kt` |
+| build 侧刻意宽松（形态匹配即通过），不完整仅告警 | `deveco-bridge/.../hvigor/DevEcoCangjieBuildEnvProvider.kt` |
+
+### 9.3 设计取舍
+
+- **IDE 分析侧严格、hvigor 构建侧宽松**：构建链定位 SDK 只需要目录与组件清单，
+  不该因为少一个附加模块而失败；「能否用于分析」由 IDE 侧把关。
+- **不引入 JSON 依赖**：`oh-uni-package.json` 是 DevEco SDK Manager 生成的单层清单，
+  按字段名提取即可（`toolchain` 是纯 domain 模块，避免为一个文件引入 Gson）。
+- **跨 target 兜底**：`build` 目录有时按宿主三元组命名（`x86_64-w64-mingw32`）而非模块目标名，
+  鸿蒙开发包目录改为「先按选中目标、再回退到 `.cjo` 最多的 `build/<any>/ohos`」。
+
+### 9.4 实测核验（对本机两套 SDK 离线采集）
+
+| SDK | 形态 | 组件清单 | std | std.core | ohos 包 | 结论 |
+|---|---|---|---|---|---|---|
+| `~/.cangjie-sdk/5.0/cangjie` | HARMONY_OS | 5.0.5.165 / api 15 | 39 个 `.cjo` | 有 | 59 个 `.cjo` | 完整性通过（版本 0.53.20 由版本门拒绝） |
+| `~/.cangjie/sdks/cangjie-1.0.5` | GENERIC | 无 | — | — | 无 | 形态即拒 |
+
