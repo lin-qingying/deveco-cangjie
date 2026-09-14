@@ -1066,6 +1066,17 @@
             order="first"/>
     </extensions>
 
+    <!-- ===== application listeners ===== -->
+    <applicationListeners>
+        <!-- 抑制宿主「检测到 Cangjie / 请下载 Cangjie 插件」提示：
+             宿主 mgmt 模块（com.huawei.cangjie.mgmt）以官方插件 id
+             `com.huawei.cangjie-support-plugin` 是否安装作为判定，本插件无法满足该判定，
+             故在通知层撤销（仅当官方插件确实未安装时介入）。 -->
+        <listener
+            class="org.cangnova.cangjie.deveco.ide.base.notification.DevecoHostCangjieNoticeSuppressor"
+            topic="com.intellij.notification.Notifications"/>
+    </applicationListeners>
+
     <!-- ===== project listeners（session 失效 + low-level CFIR） ===== -->
     <projectListeners>
         <listener
