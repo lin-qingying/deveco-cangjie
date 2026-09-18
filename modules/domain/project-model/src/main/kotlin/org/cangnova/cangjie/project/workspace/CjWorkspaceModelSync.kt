@@ -37,21 +37,21 @@ import com.intellij.platform.workspace.jps.JpsImportedEntitySource
 import com.intellij.platform.workspace.jps.entities.*
 import com.intellij.platform.workspace.storage.EntitySource
 import com.intellij.platform.workspace.storage.MutableEntityStorage
-import com.intellij.platform.workspace.storage.SymbolicEntityId
 import com.intellij.platform.workspace.storage.url.VirtualFileUrl
-import com.intellij.psi.PsiFile
 import com.intellij.workspaceModel.ide.legacyBridge.LegacyBridgeJpsEntitySourceFactory
 import org.cangnova.cangjie.config.CangJieSourceRootTypes
 import org.cangnova.cangjie.name.Name
 import org.cangnova.cangjie.project.model.*
 import org.cangnova.cangjie.project.service.CjDependencyService
-import org.cangnova.cangjie.projectStructure.CangJieProjectStructureProviderService
 import org.cangnova.cangjie.project.workspace.compat.ExcludeUrlCompat
 import org.cangnova.cangjie.project.workspace.compat.SourceRootCompat
 import org.cangnova.cangjie.project.workspace.compat.createExcludeUrl
 import org.cangnova.cangjie.project.workspace.compat.createSourceRoot
-import org.cangnova.cangjie.psi.NotNullableUserDataProperty
+import org.cangnova.cangjie.projectStructure.CangJieProjectStructureProviderService
 import java.io.File
+import java.nio.file.Path
+import kotlin.io.path.exists
+import kotlin.io.path.isDirectory
 
 /**
  * 仓颉项目的 EntitySource 实现
@@ -84,6 +84,15 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
     companion object {
         private val LOG: Logger = logger<CjWorkspaceModelSync>()
         private const val STDLIB_LIBRARY_NAME: String = "stdlib"
+        private const val OHOS_LIBRARY_NAME: String = "ohos"
+        private const val KIT_LIBRARY_NAME: String = "kit"
+
+        /** SDK 侧提供的项目库名称集合（stdlib / ohos / kit）。 */
+        private val SDK_LIBRARY_NAMES = setOf(STDLIB_LIBRARY_NAME, OHOS_LIBRARY_NAME, KIT_LIBRARY_NAME)
+
+        /** SDK 侧项目库的来源短名集合（`@stdlib` / `@ohos` / `@kit`）。 */
+        private val SDK_LIBRARY_SOURCE_NAMES =
+            setOf(SourceId.Stdlib.shortName, SourceId.Ohos.shortName, SourceId.Kit.shortName)
 
         /**
          * 模块名称前缀，用于避免与其他插件的模块名称冲突
@@ -405,112 +414,118 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
      */
     private fun syncProjectStdlibLibrary(builder: MutableEntityStorage, project: CjProject) {
         val sdk = intellijProject.cjSdk
-        val expectedLibraryName = sdk?.let(::stdlibLibraryName)
         val projectLibraryTableId = LibraryTableId.ProjectLibraryTableId
 
-        val projectStdlibLibraries = builder.entities(LibraryEntity::class.java)
-            .filter { library ->
-                library.tableId == projectLibraryTableId &&
-                    isStdlibLibraryName(library.name)
-            }
-            .toList()
-
-        val staleStdlibLibraries = projectStdlibLibraries.filter { it.name != expectedLibraryName }
-        staleStdlibLibraries.forEach { library ->
-            LOG.info("Removing stale stdlib library entity: ${library.name}")
-            builder.removeEntity(library)
+        // SDK 侧提供的库分组：标准库 / 鸿蒙开发包（ohos）/ kit API，各自注册为独立项目库。
+        val libraryGroups = buildList {
+            add(LibraryGroup(STDLIB_LIBRARY_NAME, SourceId.Stdlib, listOfNotNull(sdk?.layout?.modulesDir)))
+            add(LibraryGroup(OHOS_LIBRARY_NAME, SourceId.Ohos, listOfNotNull(sdk?.layout?.ohosPackagesDir)))
+            add(LibraryGroup(KIT_LIBRARY_NAME, SourceId.Kit, listOfNotNull(sdk?.layout?.kitPackagesDir)))
         }
+
+        // 清理所有不再属于当前 SDK 分组的旧库（含此前把 ohos/kit 混入 stdlib 的单库形态）。
+        val expectedNames = libraryGroups
+            .filter { it.roots.any { r -> r.exists() && r.isDirectory() } }
+            .map { sdkLibraryName(sdk, it) }
+            .toSet()
+        builder.entities(LibraryEntity::class.java)
+            .filter { library ->
+                library.tableId == projectLibraryTableId && isSdkLibraryName(library.name)
+            }
+            .filter { it.name !in expectedNames }
+            .toList()
+            .forEach { library ->
+                LOG.info("Removing stale SDK library entity: ${library.name}")
+                builder.removeEntity(library)
+            }
 
         if (sdk == null) {
             LOG.info("Project SDK is not configured, skipping stdlib library registration")
             return
         }
 
-        // SDK 提供的库根：标准库模块目录 + 鸿蒙开发包目录（布局差异见 toolchain 的 CangjieSdkLayout）。
-        val libraryRootDirectories = sdk.libraryRootDirs
-            .map { it.toFile() }
-            .filter { it.exists() && it.isDirectory }
-
-        if (libraryRootDirectories.isEmpty()) {
-            LOG.warn(
-                "SDK `${sdk.name}` 不提供任何可用库根，跳过库注册（kind=${sdk.layout.kind}, " +
-                    "target=${sdk.layout.target}, stdlibPath=${sdk.stdlibPath}）。\n" +
-                    sdk.integrity.report()
-            )
-            projectStdlibLibraries
-                .filterNot { it in staleStdlibLibraries }
-                .forEach { library ->
-                    LOG.info("Removing unavailable stdlib library entity: ${library.name}")
-                    builder.removeEntity(library)
-                }
-            return
-        }
-
-        val libraryName = expectedLibraryName ?: return
-        val libraryTableId = LibraryTableId.ProjectLibraryTableId
         val urlManager = WorkspaceModel.getInstance(intellijProject).getVirtualFileUrlManager()
         val entitySource = createCangJieProjectLibraryEntitySource()
-        val classesRoots = mutableListOf<LibraryRoot>()
-        val sourcesRoots = mutableListOf<LibraryRoot>()
 
-        libraryRootDirectories.forEach { rootDirectory ->
-            // SDK 库根只需要声明（.cjo）；原生产物（.so/.a）由构建链负责，不必进 IDE 库。
-            addPackageRoots(rootDirectory, classesRoots, sourcesRoots, urlManager, cjoOnly = true)
-        }
+        libraryGroups.forEach { group ->
+            val rootDirectories = group.roots
+                .map { it.toFile() }
+                .filter { it.exists() && it.isDirectory }
 
-        if (classesRoots.isEmpty()) {
-            LOG.warn(
-                "SDK library roots ${libraryRootDirectories.map { it.absolutePath }} for SDK `${sdk.name}` " +
-                    "do not provide any classes roots\n" + sdk.integrity.report()
-            )
-            projectStdlibLibraries
-                .filterNot { it in staleStdlibLibraries }
-                .forEach { library ->
-                    LOG.info("Removing unusable stdlib library entity: ${library.name}")
-                    builder.removeEntity(library)
-                }
-            return
-        }
-
-        val expectedRoots = classesRoots + sourcesRoots
-        val existingLibrary = builder.entities(LibraryEntity::class.java)
-            .firstOrNull { it.name == libraryName && it.tableId == libraryTableId }
-
-        if (existingLibrary != null) {
-            if (existingLibrary.roots.toSet() == expectedRoots.toSet()) {
-                return
+            if (rootDirectories.isEmpty()) {
+                LOG.info("SDK `${sdk.name}` 组 `${group.name}` 无可用库根，跳过注册")
+                return@forEach
             }
 
-            LOG.info("Refreshing stdlib library entity `${existingLibrary.name}` for SDK `${sdk.name}`")
-            builder.removeEntity(existingLibrary)
-        }
+            val classesRoots = mutableListOf<LibraryRoot>()
+            val sourcesRoots = mutableListOf<LibraryRoot>()
+            rootDirectories.forEach { rootDirectory ->
+                // SDK 库根只需要声明（.cjo）；原生产物（.so/.a）由构建链负责，不必进 IDE 库。
+                addPackageRoots(rootDirectory, classesRoots, sourcesRoots, urlManager, cjoOnly = true)
+            }
 
-        builder.addEntity(
-            LibraryEntity(
-                name = libraryName,
-                tableId = libraryTableId,
-                roots = expectedRoots,
-                entitySource = entitySource
+            if (classesRoots.isEmpty()) {
+                LOG.warn(
+                    "SDK 组 `${group.name}` 库根 ${rootDirectories.map { it.absolutePath }} " +
+                        "没有任何 classes root，跳过注册"
+                )
+                return@forEach
+            }
+
+            val libraryName = sdkLibraryName(sdk, group)
+            val expectedRoots = classesRoots + sourcesRoots
+            val existingLibrary = builder.entities(LibraryEntity::class.java)
+                .firstOrNull { it.name == libraryName && it.tableId == projectLibraryTableId }
+
+            if (existingLibrary != null) {
+                if (existingLibrary.roots.toSet() == expectedRoots.toSet()) {
+                    return@forEach
+                }
+
+                LOG.info("Refreshing SDK library entity `${existingLibrary.name}` for SDK `${sdk.name}`")
+                builder.removeEntity(existingLibrary)
+            }
+
+            builder.addEntity(
+                LibraryEntity(
+                    name = libraryName,
+                    tableId = projectLibraryTableId,
+                    roots = expectedRoots,
+                    entitySource = entitySource
+                )
             )
-        )
 
-        LOG.info(
-            "Registered stdlib project library `$libraryName` from SDK `${sdk.name}` " +
-                "with ${classesRoots.size} classes roots from " +
-                libraryRootDirectories.map { it.absolutePath }
-        )
+            LOG.info(
+                "Registered SDK project library `$libraryName` from SDK `${sdk.name}` " +
+                    "with ${classesRoots.size} classes roots from " +
+                    rootDirectories.map { it.absolutePath }
+            )
+        }
     }
 
-    private fun stdlibLibraryName(sdk: org.cangnova.cangjie.toolchain.api.CjSdk): String {
+    /** SDK 提供的一组库（一个项目库实体）：名称前缀 + 来源标识 + 库根目录。 */
+    private data class LibraryGroup(
+        val name: String,
+        val sourceId: SourceId,
+        val roots: List<Path>,
+    )
+
+    private fun sdkLibraryName(
+        sdk: org.cangnova.cangjie.toolchain.api.CjSdk?,
+        group: LibraryGroup,
+    ): String {
         return PackageId(
-            name = STDLIB_LIBRARY_NAME,
-            version = CjVersion(sdk.version?.semver?.parsedVersion),
-            sourceId = SourceId.Stdlib
+            name = group.name,
+            version = CjVersion(sdk?.version?.semver?.parsedVersion),
+            sourceId = group.sourceId
         ).toString()
     }
 
-    private fun isStdlibLibraryName(libraryName: String): Boolean {
-        return libraryName.startsWith("$STDLIB_LIBRARY_NAME:") && libraryName.endsWith("@${SourceId.Stdlib.shortName}")
+    private fun isSdkLibraryName(libraryName: String): Boolean {
+        // 覆盖 stdlib / ohos / kit 三类 SDK 侧项目库；同时兜住旧版把开发包混进
+        // `stdlib:...@stdlib` 单库的历史形态（SDK 切换时会被上面的 expectedNames 清理掉）。
+        val name = libraryName.substringBefore(':')
+        return name in SDK_LIBRARY_NAMES && libraryName.substringAfterLast('@') in SDK_LIBRARY_SOURCE_NAMES
     }
 
     /**
@@ -741,7 +756,7 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
                 this.contentRoots = mutableListOf(
                     ContentRootEntity(
                         url = contentRootUrl,
-                        excludedPatterns = emptyList(),
+                        excludedPatterns = listOf("*${org.cangnova.cangjie.CjSourceKind.DECLARATION_SUFFIX}"),
                         entitySource = entitySource
                     ) {
                         // 创建所有 ExcludeUrlEntity
@@ -816,7 +831,7 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
             ) {
                 val contentRootEntity = ContentRootEntity(
                     url = contentRootUrl,
-                    excludedPatterns = emptyList(),
+                    excludedPatterns = listOf("*${org.cangnova.cangjie.CjSourceKind.DECLARATION_SUFFIX}"),
                     entitySource = entitySource
                 ) {
                     // 创建所有 SourceRootEntity
@@ -952,7 +967,7 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
                 // 创建 ContentRootEntity
                 val contentRootEntity = ContentRootEntity(
                     url = contentRootUrl,
-                    excludedPatterns = emptyList(),
+                    excludedPatterns = listOf("*${org.cangnova.cangjie.CjSourceKind.DECLARATION_SUFFIX}"),
                     entitySource = entitySource
                 ) {
                     // 创建所有 SourceRootEntity
@@ -1081,8 +1096,8 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
                         entitySource,
                         fullModuleName
                     )
-                    if (libraryDependency != null) {
-                        libraryDeps.add(libraryDependency)
+                    if (libraryDependency.isNotEmpty()) {
+                        libraryDeps.addAll(libraryDependency)
                         LOG.debug("Added external path dependency as library: ${cjModule.name} -> ${pathDep.name}")
                     }
                 } else {
@@ -1177,8 +1192,8 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
                     moduleName
                 )
 
-                if (libraryDependency != null) {
-                    dependencies.add(libraryDependency)
+                if (libraryDependency.isNotEmpty()) {
+                    dependencies.addAll(libraryDependency)
                     LOG.debug("Added library dependency: ${cjModule.name} -> ${depPackageId.name}")
                 }
             } catch (e: Exception) {
@@ -1292,8 +1307,8 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
                         moduleName
                     )
 
-                    if (libraryDependency != null) {
-                        dependencies.add(libraryDependency)
+                    if (libraryDependency.isNotEmpty()) {
+                        dependencies.addAll(libraryDependency)
                         LOG.debug("Added library dependency: ${cjModule.name} -> ${dependency.name}")
                     }
                 } else {
@@ -1330,11 +1345,10 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
         resolved: CjPackage,
         entitySource: EntitySource,
         moduleName: String
-    ): LibraryDependency? {
+    ): List<LibraryDependency> {
         if (resolved is CjPackage.Stdlib) {
             return createStdlibLibraryDependency(builder, dependency, resolved)
         }
-
         val urlManager = WorkspaceModel.getInstance(intellijProject).getVirtualFileUrlManager()
 
         // 生成库的唯一名称
@@ -1350,10 +1364,12 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
 
         if (existingLibrary != null) {
             // 库已存在，直接创建依赖引用
-            return LibraryDependency(
-                library = LibraryId(libraryName, libraryTableId),
-                exported = false,
-                scope = mapDependencyScope(dependency.scope)
+            return listOf(
+                LibraryDependency(
+                    library = LibraryId(libraryName, libraryTableId),
+                    exported = false,
+                    scope = mapDependencyScope(dependency.scope)
+                )
             )
         }
 
@@ -1367,7 +1383,7 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
             is CjPackage.Library -> {
                 // TODO: Registry 库支持（待中心仓库实现后添加）
                 LOG.warn("Registry library not yet supported: ${resolved.id}")
-                return null
+                return emptyList()
             }
 
             is CjPackage.Git -> {
@@ -1377,7 +1393,7 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
                     addPackageRoots(pkgDir, classesRoots, sourcesRoots, urlManager)
                 } else {
                     LOG.warn("Git dependency path does not exist: ${resolved.checkoutPath}")
-                    return null
+                    return emptyList()
                 }
             }
 
@@ -1388,7 +1404,7 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
                     addPackageRoots(pkgDir, classesRoots, sourcesRoots, urlManager)
                 } else {
                     LOG.warn("Path dependency does not exist: ${resolved.path}")
-                    return null
+                    return emptyList()
                 }
             }
 
@@ -1397,15 +1413,15 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
             }
 
             is CjPackage.Failed -> {
-                // 解析失败，记录日志并返回 null
+                // 解析失败，记录日志并返回空
                 LOG.warn("Cannot create library for failed package: ${resolved.errorMessage}")
-                return null
+                return emptyList()
             }
 
             is CjPackage.LocalModule -> {
                 // LocalModule 应该作为模块依赖处理，不应该到这里
                 LOG.warn("LocalModule should be handled as module dependency: ${resolved.id}")
-                return null
+                return emptyList()
             }
 
             is CjPackage.Binary -> {
@@ -1432,7 +1448,7 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
         // 如果没有找到任何根目录，无法创建库实体
         if (classesRoots.isEmpty()) {
             LOG.warn("No classes roots found for library: $libraryName")
-            return null
+            return emptyList()
         }
 
         // 创建 LibraryEntity
@@ -1448,39 +1464,68 @@ class CjWorkspaceModelSync(private val intellijProject: Project) {
         LOG.info("Created library entity: $libraryName (tableId=Module:$moduleName) with ${classesRoots.size} classes, ${sourcesRoots.size} sources, ${javadocRoots.size} docs")
 
         // 返回库依赖
-        return LibraryDependency(
-            library = LibraryId(libraryName, libraryTableId),
-            exported = false,
-            scope = mapDependencyScope(dependency.scope)
+        return listOf(
+            LibraryDependency(
+                library = LibraryId(libraryName, libraryTableId),
+                exported = false,
+                scope = mapDependencyScope(dependency.scope)
+            )
         )
     }
 
     /**
      * stdlib 依赖只允许引用已存在的项目级共享库。
+     *
+     * 鸿蒙 SDK 的开发包（ohos / kit）注册为独立项目库后没有对应的 CjDependency 声明——
+     * 它们随 SDK 分发，不是 cjpm.toml 里的依赖。这里在建立 stdlib 依赖引用的同时，
+     * 顺带把已注册的 ohos / kit 项目库一并引用，保证 External Libraries 与解析可见。
      */
     private fun createStdlibLibraryDependency(
         builder: MutableEntityStorage,
         dependency: CjDependency,
         resolved: CjPackage.Stdlib,
-    ): LibraryDependency? {
-        val sdk = intellijProject.cjSdk ?: return null
-        val libraryId = LibraryId(stdlibLibraryName(sdk), LibraryTableId.ProjectLibraryTableId)
-        val existingLibrary = builder.entities(LibraryEntity::class.java)
-            .firstOrNull { it.name == libraryId.name && it.tableId == libraryId.tableId }
+    ): List<LibraryDependency> {
+        val sdk = intellijProject.cjSdk ?: return emptyList()
+        val scope = mapDependencyScope(dependency.scope)
 
-        if (existingLibrary == null) {
-            LOG.warn(
-                "Stdlib project library `${libraryId.presentableName}` is missing, " +
-                    "dependency `${dependency.name}` (${resolved.id}) cannot be registered"
+        // SDK 侧项目库分组（stdlib 必须在，ohos / kit 视 SDK 布局而定）。
+        val groups = listOf(
+            LibraryGroup(STDLIB_LIBRARY_NAME, SourceId.Stdlib, emptyList()),
+            LibraryGroup(OHOS_LIBRARY_NAME, SourceId.Ohos, emptyList()),
+            LibraryGroup(KIT_LIBRARY_NAME, SourceId.Kit, emptyList()),
+        )
+
+        val projectLibraryTableId = LibraryTableId.ProjectLibraryTableId
+        val dependencies = mutableListOf<LibraryDependency>()
+
+        groups.forEach { group ->
+            val libraryId = LibraryId(sdkLibraryName(sdk, group), projectLibraryTableId)
+            val existingLibrary = builder.entities(LibraryEntity::class.java)
+                .firstOrNull { it.name == libraryId.name && it.tableId == libraryId.tableId }
+
+            if (existingLibrary == null) {
+                // stdlib 缺失是要报的问题；ohos / kit 缺席属正常（旧布局 / 通用 SDK）。
+                if (group.sourceId == SourceId.Stdlib) {
+                    LOG.warn(
+                        "Stdlib project library `${libraryId.presentableName}` is missing, " +
+                            "dependency `${dependency.name}` (${resolved.id}) cannot be registered"
+                    )
+                } else {
+                    LOG.debug("SDK library `${libraryId.presentableName}` not registered, skipping reference")
+                }
+                return@forEach
+            }
+
+            dependencies.add(
+                LibraryDependency(
+                    library = libraryId,
+                    exported = false,
+                    scope = scope
+                )
             )
-            return null
         }
 
-        return LibraryDependency(
-            library = libraryId,
-            exported = false,
-            scope = mapDependencyScope(dependency.scope)
-        )
+        return dependencies
     }
 
 

@@ -34,6 +34,62 @@ class CangjieSdkIntegrityTest {
     }
 
     @Test
+    fun `complete new-layout sdk passes all required checks`() {
+        withTempDir { home ->
+            createHarmonySdk26(home)
+
+            val layout = CangjieSdkLayout.detect(home.toPath())
+
+            assertEquals(CangjieSdkKind.HARMONY_OS, layout.kind)
+            assertTrue(layout.isNewLayout, layout.toString())
+            assertEquals(HARMONY_TARGET_26, layout.target, layout.toString())
+            assertEquals(
+                home.resolve("build-tools/modules/$HARMONY_TARGET_26").toString(),
+                layout.modulesDir?.toString(),
+            )
+            assertEquals(
+                home.resolve("api/lib/$HARMONY_TARGET_26/ohos").toString(),
+                layout.ohosPackagesDir?.toString(),
+            )
+
+            val integrity = layout.inspect()
+            assertTrue(integrity.isComplete, integrity.report())
+        }
+    }
+
+    @Test
+    fun `declaration files are collected only for selected target without changing binary roots`() {
+        withTempDir { home ->
+            createHarmonySdk26(home)
+            val layout = CangjieSdkLayout.detect(home.toPath())
+            val roots = layout.libraryRootDirs
+            val binaries = layout.stdCjoFiles
+            val selected = listOf(
+                "build-tools/modules/$HARMONY_TARGET_26/std/std.core.cj.d",
+                "build-tools/modules/$HARMONY_TARGET_26/nested/package/deep/api.cj.d",
+                "api/modules/$HARMONY_TARGET_26/kit/kit.ArkUI.cj.d",
+            )
+            val ignored = listOf(
+                "build-tools/modules/other_target/std/other.cj.d",
+                "build-tools/modules/$HARMONY_TARGET_26/std/extra.CJ.D",
+                "build-tools/modules/$HARMONY_TARGET_26/std/extra.cj.d.txt",
+                "build-tools/modules/$HARMONY_TARGET_26/std/.cj.d",
+                "build-tools/modules/$HARMONY_TARGET_26/std/extra.cjd",
+            )
+            for (relative in selected + ignored) {
+                home.resolve(relative).apply { parentFile.mkdirs(); writeText("package sample") }
+            }
+            home.resolve("build-tools/modules/$HARMONY_TARGET_26/std/directory.cj.d").mkdirs()
+            assertEquals(selected.map { home.resolve(it).toPath() }.toSet(), layout.cjdFiles.toSet())
+            assertEquals(roots, layout.libraryRootDirs)
+            assertEquals(binaries, layout.stdCjoFiles)
+            // 不缓存目录枚举；删除后同一布局对象不继续报告旧文件。
+            Files.delete(home.resolve(selected.first()).toPath())
+            assertEquals(selected.drop(1).map { home.resolve(it).toPath() }.toSet(), layout.cjdFiles.toSet())
+        }
+    }
+
+    @Test
     fun `generic layout is rejected by form check`() {
         withTempDir { home ->
             createExecutable(home, "cjc")
@@ -193,7 +249,35 @@ class CangjieSdkIntegrityTest {
         }
     }
 
+    /**
+     * 造 26.x 新布局（`build-tools/` + `api/`）的鸿蒙仓颉 SDK 目录骨架。
+     * 样本：`harmonyos-cangjie-sdk-windows-26.0.0.821/cangjie`。
+     */
+    private fun createHarmonySdk26(home: File) {
+        File(home, "oh-uni-package.json").writeText(
+            """{"apiVersion":"26","displayName":"Cangjie","version":"26.0.0.105","releaseType":"Release"}"""
+        )
+        createExecutableAt(File(home, "build-tools/bin"), "cjc")
+        createExecutableAt(File(home, "build-tools/bin"), "cjc-frontend")
+
+        File(home, "build-tools/modules/$HARMONY_TARGET_26/std").apply { mkdirs() }.let { stdDir ->
+            File(stdDir, "std.core.cjo").writeText("")
+            File(stdDir, "std.collection.cjo").writeText("")
+        }
+
+        File(home, "api/lib/$HARMONY_TARGET_26/ohos").apply { mkdirs() }.let { ohosDir ->
+            File(ohosDir, "ohos.ability.cjo").writeText("")
+        }
+        File(home, "api/lib/$HARMONY_TARGET_26/kit").apply { mkdirs() }.let { kitDir ->
+            File(kitDir, "kit.ArkUI.cjo").writeText("")
+        }
+        File(home, "api/macro").apply { mkdirs() }.let { macroDir ->
+            File(macroDir, "ohos.ark_interop_macro.cjo").writeText("")
+        }
+    }
+
     private companion object {
         const val HARMONY_TARGET = "linux_ohos_aarch64_llvm"
+        const val HARMONY_TARGET_26 = "linux_ohos_aarch64_cjnative"
     }
 }

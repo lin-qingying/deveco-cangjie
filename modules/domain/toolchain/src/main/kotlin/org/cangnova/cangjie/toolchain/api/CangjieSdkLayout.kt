@@ -52,33 +52,41 @@ enum class CangjieSdkKind {
 /**
  * 仓颉 SDK 的目录布局解析结果。
  *
- * ## 鸿蒙仓颉 SDK 的实测布局（以官方发行包为样本）
+ * ## 鸿蒙仓颉 SDK 26.x 起的新布局（`api/` + `build-tools/`）
  * ```
  * cangjie/                            <- SDK 根（= homePath）
  *   oh-uni-package.json               <- 鸿蒙 SDK 标识（apiVersion / version / releaseType）
- *   NOTICE.txt  SysR.cj
- *   compiler/                         <- 工具链根
- *     envsetup.bat | envsetup.ps1 | envsetup.sh
- *     bin/    cjc.exe  cjc-frontend.exe  libcangjie-lsp.dll
- *     lib/  runtime/  third_party/  tools/（LSPServer.exe 等）
- *     modules/                        <- 标准库 cjo
- *       <target>/std/ 下的 .cjo        （另含 encoding / crypto / net / numeric / log /
- *                                       fuzz / serialization / compress 等模块目录）
- *   build/                            <- 平台/开发包 cjo
- *     <ohos target>/ohos/ 下的 ohos.xxx.cjo   <- 鸿蒙开发包（ability / component / ark_interop …）
- *     x86_64-w64-mingw32/macro/ohos/          <- 宏 cjo + 宏动态库
- *   c_wrapper_diff/<target>/ 与 c_wrapper_mock/<target>/ 下的 .so
- *   musl/usr/…
+ *   build-tools/                      <- 工具链根
+ *     bin/    cjc.exe  cjc-frontend.exe
+ *     modules/<target>/std/ 下的 .cjo  <- 标准库声明（另含 std.cjo、libstd.*.bc）
+ *     lib/  runtime/lib/<target>/  tools/bin/（LSPServer.exe 等）
+ *   api/                              <- 鸿蒙开发包
+ *     lib/<target>/ohos/ohos.*.cjo    <- ohos.* 开发包声明（同目录另有 .so）
+ *     lib/<target>/kit/kit.*.cjo      <- kit.* 开发包声明
+ *     modules/<target>/kit 或 ohos 目录下的 .cj.d <- 对应头文件
+ *     macro/ohos/                     <- 宏 cjo + 宏动态库
  * ```
- * `<target>` 取值实测为 `linux_ohos_aarch64_llvm`、`linux_ohos_x86_64_llvm`、`windows_x86_64_llvm`。
+ * `<target>` 取值实测为 `linux_ohos_aarch64_cjnative`、`linux_ohos_x86_64_cjnative`、
+ * `windows_x86_64_cjnative`。
+ *
+ * ## 旧布局（26 之前，`compiler/` + `build/`）——仍继续支持
+ * ```
+ * cangjie/
+ *   oh-uni-package.json
+ *   compiler/                         <- 工具链根
+ *     bin/  lib/  runtime/  third_party/  tools/（LSPServer.exe 等）
+ *     modules/<target>_llvm/std/      <- 标准库 cjo
+ *   build/<ohos target>/ohos/         <- ohos.* 开发包
+ *   build/<host triple>/macro/        <- 宏 cjo
+ * ```
  *
  * ## 与通用 SDK 的差异
  * | 项 | 通用 SDK | 鸿蒙 SDK |
  * |---|---|---|
- * | 工具链根 | `<root>` | `<root>/compiler` |
- * | 可执行 | `<root>/bin` | `<root>/compiler/bin` |
- * | 标准库 | `<root>/modules/<os>_<arch>_cjnative` | `<root>/compiler/modules/<target>_llvm` |
- * | 鸿蒙开发包 | 无 | `<root>/build/<ohos target>/ohos` |
+ * | 工具链根 | `<root>` | `<root>/build-tools` 或 `<root>/compiler` |
+ * | 可执行 | `<root>/bin` | `<工具链根>/bin` |
+ * | 标准库 | `<root>/modules/<os>_<arch>_cjnative` | `<工具链根>/modules/<target>` |
+ * | 鸿蒙开发包 | 无 | 新：`<root>/api/lib/<target>/ohos|kit`；旧：`<root>/build/<ohos target>/ohos` |
  *
  * 因此「按布局识别 + 只用鸿蒙」既可挡住通用 SDK，也能把标准库与鸿蒙开发包
  * 一并交给 [libraryRootDirs] 去注册为项目库。
@@ -89,9 +97,18 @@ class CangjieSdkLayout private constructor(
     /** SDK 根目录（用户选择的目录，即 `homePath`）。 */
     val root: Path,
 ) {
-    /** 工具链根目录：鸿蒙 SDK 为 `<root>/compiler`，其余为 `<root>`。 */
-    val toolchainHome: Path =
-        if (kind == CangjieSdkKind.HARMONY_OS) root.resolve(COMPILER_DIR) else root
+    /**
+     * 工具链根目录：新版（26.x）为 `<root>/build-tools`，旧版为 `<root>/compiler`，其余为 `<root>`。
+     */
+    val toolchainHome: Path = when {
+        kind != CangjieSdkKind.HARMONY_OS -> root
+        root.resolve(BUILD_TOOLS_DIR).isDirectory() -> root.resolve(BUILD_TOOLS_DIR)
+        else -> root.resolve(COMPILER_DIR)
+    }
+
+    /** 是否为新版（`api/` + `build-tools/`）布局。 */
+    val isNewLayout: Boolean =
+        kind == CangjieSdkKind.HARMONY_OS && root.resolve(BUILD_TOOLS_DIR).isDirectory()
 
     /** 可执行文件目录（`cjc` / `cjc-frontend` / LSP 服务等）。 */
     val binDir: Path = toolchainHome.resolve("bin")
@@ -115,12 +132,16 @@ class CangjieSdkLayout private constructor(
         ?.takeIf { it.exists() && it.isDirectory() }
 
     /**
-     * 鸿蒙开发包根，两级查找：
-     * 1. `<root>/build/<选中的 target>/ohos`（常规，目标名与 `compiler/modules` 一致）；
-     * 2. 回退 `build/<任一 target>/ohos` 中声明最全的一个（按 `.cjo` 数量取最多）——部分 SDK 的
-     *    `build` 目录按宿主三元组命名（如 `x86_64-w64-mingw32`），与模块目标名不一致。
+     * 鸿蒙开发包根（`.cjo` 所在目录），按布局分派：
+     * 1. 新版：`<root>/api/lib/<选中 target>/ohos`（另有 `<root>/api/lib/<target>/kit` 供 kit 包）；
+     * 2. 旧版：`<root>/build/<选中的 target>/ohos`（常规，目标名与 `compiler/modules` 一致）；
+     * 3. 各自回退：新版在 `api/lib/<任一 target>/{ohos,kit}`、旧版在 `build/<任一 target>/ohos`
+     *    中声明最全的一个（按 `.cjo` 数量取最多）——部分 SDK 的目录按宿主三元组命名，
+     *    与模块目标名不一致。
      */
     val ohosPackagesDir: Path? = run {
+        if (isNewLayout) return@run newLayoutOhosDir()
+
         val byTarget = target
             ?.let { root.resolve(BUILD_DIR).resolve(it).resolve(OHOS_DIR) }
             ?.takeIf { it.exists() && it.isDirectory() }
@@ -137,8 +158,36 @@ class CangjieSdkLayout private constructor(
         }.getOrNull()
     }
 
-    /** 宏目录（宿主侧 `macro` 目录），鸿蒙 SDK 位于 `build/<host-triple>/macro`。 */
+    /** 新版布局下挑选 ohos 开发包目录：优先选中目标，否则取声明最多的 `api/lib/<target>/{ohos,kit}`。 */
+    private fun newLayoutOhosDir(): Path? {
+        val apiLib = root.resolve(API_DIR).resolve(API_LIB_DIR)
+        if (!apiLib.exists() || !apiLib.isDirectory()) return null
+
+        val candidates = runCatching {
+            apiLib.listDirectoryEntries()
+                .filter { it.isDirectory() }
+                .flatMap { t -> listOf(OHOS_DIR, KIT_DIR).map { t.resolve(it) } }
+                .filter { it.exists() && it.isDirectory() }
+        }.getOrDefault(emptyList())
+        if (candidates.isEmpty()) return null
+
+        target?.let { t ->
+            candidates.firstOrNull { it.parent.name == t && it.name == OHOS_DIR }
+                ?.let { return it }
+        }
+        return candidates.maxByOrNull { collectCjoFiles(it).size }
+    }
+
+    /**
+     * 宏目录：
+     * 1. 新版：`<root>/api/macro`（其下直接是宏 `.cjo` 与宏动态库）；
+     * 2. 旧版：`<root>/build/<host triple>/macro`。
+     */
     val macroDir: Path? = run {
+        if (isNewLayout) {
+            return@run root.resolve(API_DIR).resolve(MACRO_DIR)
+                .takeIf { it.exists() && it.isDirectory() }
+        }
         val buildDir = root.resolve(BUILD_DIR)
         if (!buildDir.exists() || !buildDir.isDirectory()) return@run null
         runCatching {
@@ -149,11 +198,29 @@ class CangjieSdkLayout private constructor(
         }.getOrNull()
     }
 
+    /** 新版布局的 kit 包根：`<root>/api/lib/<target>/kit`（旧布局为 `null`）。 */
+    val kitPackagesDir: Path? = if (isNewLayout) {
+        root.resolve(API_DIR).resolve(API_LIB_DIR)
+            .resolve(target ?: "").resolve(KIT_DIR)
+            .takeIf { it.exists() && it.isDirectory() }
+    } else {
+        null
+    }
+
     /**
      * 需要注册为项目库的目录（顺序即优先级）：
-     * 标准库在前、鸿蒙开发包在后，二者都通过 `CjWorkspaceModelSync` 进入 Workspace Model。
+     * 标准库在前、鸿蒙开发包（ohos / kit）在后，二者都通过 `CjWorkspaceModelSync` 进入 Workspace Model。
      */
-    val libraryRootDirs: List<Path> = listOfNotNull(modulesDir, ohosPackagesDir)
+    val libraryRootDirs: List<Path> = listOfNotNull(modulesDir, ohosPackagesDir, kitPackagesDir)
+
+    /**
+     * 当前目标的可读声明文件，仅供展示/定位，不追加到 [libraryRootDirs]。
+     * 新布局的 api/modules 与二进制 api/lib 分离；这里只枚举，不按包名跨目录猜测合并对象。
+     */
+    val cjdFiles: List<Path>
+        get() = (collectCjdFiles(modulesDir) + collectCjdFiles(
+            if (isNewLayout) target?.let { root.resolve(API_DIR).resolve(MODULES_DIR).resolve(it) } else null
+        )).distinct()
 
     /** 因形态不受支持而拒绝的原因；为 `null` 表示布局本身可用。 */
     val layoutRejectionReason: String? = when {
@@ -176,8 +243,9 @@ class CangjieSdkLayout private constructor(
     /** 标准库声明（`std` 目录下的 `.cjo`）。非空是 `import std.core` 能解析的前提。 */
     val stdCjoFiles: List<Path> by lazy { collectCjoFiles(stdDir) }
 
-    /** 鸿蒙开发包声明（`build/<ohos target>/ohos/ohos.*.cjo`）。 */
-    val ohosCjoFiles: List<Path> by lazy { collectCjoFiles(ohosPackagesDir) }
+    /** 鸿蒙开发包声明（`ohos.*.cjo` 与新版 `kit.*.cjo`）。 */
+    val ohosCjoFiles: List<Path>
+        get() = collectCjoFiles(ohosPackagesDir) + collectCjoFiles(kitPackagesDir)
 
     /** 宏产物（`build/<host triple>/macro/ohos` 目录下的 `.cjo`）。 */
     val macroCjoFiles: List<Path> by lazy { collectCjoFiles(macroDir) }
@@ -259,7 +327,11 @@ class CangjieSdkLayout private constructor(
         }
 
         val ohosPathText = ohosPackagesDir?.toString()
-            ?: "在 $root/$BUILD_DIR/*/$OHOS_DIR 下找不到鸿蒙开发包目录"
+            ?: if (isNewLayout) {
+                "在 $root/$API_DIR/$API_LIB_DIR/<target>/$OHOS_DIR|$KIT_DIR 下找不到鸿蒙开发包目录"
+            } else {
+                "在 $root/$BUILD_DIR/*/$OHOS_DIR 下找不到鸿蒙开发包目录"
+            }
         val ohosDetail = if (ohosCjoFiles.isNotEmpty()) {
             "${ohosCjoFiles.size} 个 .cjo（$ohosPathText）"
         } else {
@@ -272,7 +344,12 @@ class CangjieSdkLayout private constructor(
             additionalModuleNames.joinToString(", ")
         }
 
-        val macroPathText = macroDir?.toString() ?: "$BUILD_DIR/<host triple>/$MACRO_DIR 不存在"
+        val macroPathText = macroDir?.toString()
+            ?: if (isNewLayout) {
+                "$API_DIR/$MACRO_DIR 不存在"
+            } else {
+                "$BUILD_DIR/<host triple>/$MACRO_DIR 不存在"
+            }
         val macroDetail = if (macroCjoFiles.isNotEmpty()) {
             "${macroCjoFiles.size} 个 .cjo（$macroPathText）"
         } else {
@@ -323,9 +400,11 @@ class CangjieSdkLayout private constructor(
                 detail = stdCoreDetail,
             ),
             SdkCheckResult(
-                name = "鸿蒙开发包 $OHOS_DIR/$OHOS_PACKAGE_PREFIX*",
+                name = "鸿蒙开发包 $OHOS_PACKAGE_PREFIX*/$KIT_PACKAGE_PREFIX*",
                 severity = SdkCheckSeverity.REQUIRED,
-                passed = ohosCjoFiles.any { it.name.startsWith(OHOS_PACKAGE_PREFIX) },
+                passed = ohosCjoFiles.any {
+                    it.name.startsWith(OHOS_PACKAGE_PREFIX) || it.name.startsWith(KIT_PACKAGE_PREFIX)
+                },
                 detail = ohosDetail,
             ),
             SdkCheckResult(
@@ -335,7 +414,7 @@ class CangjieSdkLayout private constructor(
                 detail = additionalModulesDetail,
             ),
             SdkCheckResult(
-                name = "宏产物 $MACRO_DIR/$OHOS_DIR",
+                name = "宏产物",
                 severity = SdkCheckSeverity.RECOMMENDED,
                 passed = macroCjoFiles.isNotEmpty(),
                 detail = macroDetail,
@@ -364,12 +443,20 @@ class CangjieSdkLayout private constructor(
         for (preferred in PREFERRED_OHOS_TARGETS) {
             if (available.contains(preferred)) return preferred
         }
-        // 退宿主目标。
-        hostTargetName()?.let { if (available.contains(it)) return it }
+        // 退宿主目标（新旧后缀都试）。
+        for (hostCandidate in hostTargetNames()) {
+            if (available.contains(hostCandidate)) return hostCandidate
+        }
         return available.first()
     }
 
-    private fun hostTargetName(): String? {
+    /** 宿主目标候选名，旧版 `_llvm` 在前、新版 `_cjnative` 在后。 */
+    private fun hostTargetNames(): List<String> {
+        val base = hostTargetBaseName() ?: return emptyList()
+        return listOf("${base}_llvm", "${base}_cjnative")
+    }
+
+    private fun hostTargetBaseName(): String? {
         val os = when {
             SystemInfo.isWindows -> "windows"
             SystemInfo.isMac -> "darwin"
@@ -383,15 +470,19 @@ class CangjieSdkLayout private constructor(
             archName.contains("64") -> "x86_64"
             else -> return null
         }
-        return "${os}_${arch}_llvm"
+        return "${os}_${arch}"
     }
 
     companion object {
         const val OH_UNI_PACKAGE_FILE: String = "oh-uni-package.json"
         const val COMPILER_DIR: String = "compiler"
+        const val BUILD_TOOLS_DIR: String = "build-tools"
         const val MODULES_DIR: String = "modules"
         const val BUILD_DIR: String = "build"
+        const val API_DIR: String = "api"
+        const val API_LIB_DIR: String = "lib"
         const val OHOS_DIR: String = "ohos"
+        const val KIT_DIR: String = "kit"
         const val MACRO_DIR: String = "macro"
 
         /** 标准库模块目录名（`modules/<target>/std`）。 */
@@ -403,16 +494,21 @@ class CangjieSdkLayout private constructor(
         /** 鸿蒙开发包文件名前缀（`ohos.ability.cjo`、`ohos.component.cjo` …）。 */
         const val OHOS_PACKAGE_PREFIX: String = "ohos."
 
+        /** 鸿蒙 kit 包文件名前缀（新版布局：`kit.AbilityKit.cjo` …）。 */
+        const val KIT_PACKAGE_PREFIX: String = "kit."
+
         /** 仓颉编译产物扩展名。 */
         const val CJO_EXTENSION: String = ".cjo"
 
         /** 目标覆盖开关（调试用，默认不设）。 */
         const val TARGET_OVERRIDE_PROPERTY: String = "cangjie.sdk.target"
 
-        /** 鸿蒙设备目标优先级。 */
+        /** 鸿蒙设备目标优先级（旧版 `_llvm` 与新版 `_cjnative` 后缀并存）。 */
         private val PREFERRED_OHOS_TARGETS = listOf(
             "linux_ohos_aarch64_llvm",
             "linux_ohos_x86_64_llvm",
+            "linux_ohos_aarch64_cjnative",
+            "linux_ohos_x86_64_cjnative",
         )
 
         fun detect(root: Path): CangjieSdkLayout =
@@ -424,13 +520,37 @@ class CangjieSdkLayout private constructor(
             val hasOhUniPackage = root.resolve(OH_UNI_PACKAGE_FILE).exists()
             val hasCompilerModules = root.resolve(COMPILER_DIR).resolve(MODULES_DIR).isDirectory()
             val hasBuildDir = root.resolve(BUILD_DIR).isDirectory()
+            // 新版（26.x）布局：工具链在 build-tools/，开发包在 api/lib/<target>/{ohos,kit}。
+            val hasBuildTools = root.resolve(BUILD_TOOLS_DIR).isDirectory()
+            val hasApiPackages = root.resolve(API_DIR).resolve(API_LIB_DIR).isDirectory()
 
-            if (hasOhUniPackage || (hasCompilerModules && hasBuildDir)) return CangjieSdkKind.HARMONY_OS
+            if (hasOhUniPackage ||
+                (hasCompilerModules && hasBuildDir) ||
+                (hasBuildTools && hasApiPackages)
+            ) return CangjieSdkKind.HARMONY_OS
 
             val hasGenericLayout = root.resolve(MODULES_DIR).isDirectory() && root.resolve("bin").isDirectory()
             if (hasGenericLayout) return CangjieSdkKind.GENERIC
 
             return CangjieSdkKind.UNKNOWN
+        }
+
+        /** 只读枚举声明文件，不将目录、大小写变体或 `.cj.d.txt` 当作 sidecar。 */
+        private fun collectCjdFiles(dir: Path?): List<Path> {
+            if (dir == null || !Files.isDirectory(dir)) return emptyList()
+            return try {
+                Files.walk(dir).use { paths ->
+                    paths.filter { path ->
+                        org.cangnova.cangjie.CjSourceKind.fromFileName(path.fileName.toString()) ==
+                            org.cangnova.cangjie.CjSourceKind.DECLARATION &&
+                            Files.isRegularFile(path) && Files.isReadable(path)
+                    }.sorted().toList()
+                }
+            } catch (_: java.io.IOException) {
+                emptyList()
+            } catch (_: java.io.UncheckedIOException) {
+                emptyList()
+            }
         }
 
         /**
