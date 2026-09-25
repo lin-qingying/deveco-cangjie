@@ -67,6 +67,12 @@ sealed class SourceId {
 
     data object Stdlib : SourceId()
 
+    /** 鸿蒙开发包（SDK `ohos.*.cjo`，DevEco SDK Manager 分发，随 SDK 而非包注册表）。 */
+    data object Ohos : SourceId()
+
+    /** 鸿蒙 kit API 包（SDK `kit.*.cjo`，26.x 新布局，与 [Ohos] 同源但独立成库）。 */
+    data object Kit : SourceId()
+
     /**
      * 简短名称
      */
@@ -77,6 +83,8 @@ sealed class SourceId {
             is Git -> "git"
             is Path -> "path"
             is Stdlib -> "stdlib"
+            is Ohos -> "ohos"
+            is Kit -> "kit"
         }
 }
 

@@ -36,14 +36,11 @@ import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.Disposer
 import com.intellij.ui.JBColor
 import com.intellij.ui.dsl.builder.Panel
-import org.cangnova.cangjie.ide.project.structure.download.SdkDownloadEp
-import org.cangnova.cangjie.ide.project.structure.download.addDownloadItem
 import org.cangnova.cangjie.messages.CangJieBundle
 import org.cangnova.cangjie.project.wizard.ConfigurationData
 import org.cangnova.cangjie.toolchain.api.CjProjectSdkConfig
 import org.cangnova.cangjie.toolchain.api.CjSdk
 import org.cangnova.cangjie.toolchain.api.CjSdkRegistry
-import javax.swing.JButton
 import javax.swing.JLabel
 
 
@@ -124,21 +121,22 @@ class CangJieProjectSettingsPanel(
             fullWidthCell(pathToToolchainComboBox)
 
 
-//            显示下载按钮
-            val downloadEp = SdkDownloadEp.EP_NAME.findFirstSafe { it.supportsDownload() }
-
-            if (downloadEp != null) {
-                val downloadButton = JButton(CangJieBundle.message("settings.cangjie.download.toolchain.button"))
-                downloadButton.addActionListener {
-
-                    addDownloadItem(downloadEp, pathToToolchainComboBox) {
-
-                        update()
-                    }
-
-                }
-                cell(downloadButton)
-            }
+//            // 下载按钮暂时下线（鸿蒙仓颉 SDK 由 DevEco SDK Manager 分发，暂不提供插件内下载；
+//            // 后期如需恢复，解开此段即可）。
+//            val downloadEp = SdkDownloadEp.EP_NAME.findFirstSafe { it.supportsDownload() }
+//
+//            if (downloadEp != null) {
+//                val downloadButton = JButton(CangJieBundle.message("settings.cangjie.download.toolchain.button"))
+//                downloadButton.addActionListener {
+//
+//                    addDownloadItem(downloadEp, pathToToolchainComboBox) {
+//
+//                        update()
+//                    }
+//
+//                }
+//                cell(downloadButton)
+//            }
 
         }
         row(CangJieBundle.message("settings.cangjie.toolchain.version.label")) {

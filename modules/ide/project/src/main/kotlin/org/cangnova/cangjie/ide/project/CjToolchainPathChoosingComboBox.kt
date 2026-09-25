@@ -52,6 +52,9 @@ class CjToolchainPathChoosingComboBox(onTextChanged: () -> Unit = {}) :
 
     companion object {
         val LOG: Logger = Logger.getInstance(CjToolchainPathChoosingComboBox::class.java)
+
+        /** 选择框的首选宽度（像素）：足以显示典型的 SDK 安装路径，长路径由下拉弹层加宽显示。 */
+        const val PREFERRED_WIDTH: Int = 560
     }
 
 
@@ -79,6 +82,11 @@ class CjToolchainPathChoosingComboBox(onTextChanged: () -> Unit = {}) :
         childComponent.editor = editor
         // 设置ComboBox为可编辑
         childComponent.isEditable = true
+
+        // 修复宽度问题：可编辑 ComboBox 在无选中项时 preferred size 收缩为极窄，
+        // 且编辑器文本不参与布局计算。给出固定的合理宽度（可被布局中的
+        // fullWidthCell 拉伸，不会截断长路径；下拉弹层由 ComboBoxWithWidePopup 加宽）。
+        preferredSize = java.awt.Dimension(PREFERRED_WIDTH, preferredSize.height)
 
         // 添加一个ActionListener，用于打开文件选择器
         addActionListener {
