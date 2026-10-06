@@ -59,7 +59,27 @@ class DevEcoCjpmProjectImpl(
     /** 成员模块相对路径缓存（相对工程根，来自 build-profile.json5） */
     private val moduleSrcPathsCache = resettableLazy { scanModuleSrcPaths() }
 
-    private val workspaceCache = resettableLazy { buildWorkspace() }
+    /**
+     * 当前已知的有效性状态（workspace 是否含成员模块）。
+     *
+     * 由 [workspaceCache] 的构建过程写入：构造（Dispatchers.IO）与 [refresh]（后台同步任务）两条路径。
+     * [isValid] 只读该字段，保证任意线程（含 EDT）读取都不会触发 build-profile.json5 扫描 / 成员解析或等待锁。
+     */
+    @Volatile
+    private var knownValid: Boolean = false
+
+    private val workspaceCache = resettableLazy {
+        buildWorkspace().also { ws ->
+            // 与构建在同一线程发布，保证状态与结果一致
+            knownValid = ws?.modules?.isNotEmpty() == true
+        }
+    }
+
+    init {
+        // 预热：构造发生在 Dispatchers.IO（deveco CjProjectsServiceImpl.discoverProject / loadState），
+        // 在此完成首次 workspace 构建，避免首次访问落到 EDT 或阻塞在 ResettableLazy 的锁上
+        workspaceCache.value
+    }
 
     override val name: String
         get() = intellijProject.name
@@ -74,7 +94,7 @@ class DevEcoCjpmProjectImpl(
         get() = workspaceCache.value
 
     override val isValid: Boolean
-        get() = workspace?.modules?.isNotEmpty() == true
+        get() = knownValid
 
     override val indexableDirectories: List<VirtualFile>
         get() = buildIndexableDirectories()
@@ -90,6 +110,8 @@ class DevEcoCjpmProjectImpl(
         // DevEco 的依赖下载与解析由 hvigor build-support 负责）
         moduleSrcPathsCache.reset()
         workspaceCache.reset()
+        // 立即在后台线程重建 workspace：更新有效性并预热缓存（同步任务后续依赖该结果）
+        workspaceCache.value
 
         // 同步任务（CangJieProjectSyncTask.doSync）以回调驱动 workspace 同步，
         // 必须同步回调，否则刷新流程悬空
