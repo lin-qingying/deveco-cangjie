@@ -46,7 +46,6 @@ import org.cangnova.cangjie.analysis.api.projectStructure.CaDanglingFileModule
 import org.cangnova.cangjie.analysis.api.projectStructure.CaLibraryModule
 import org.cangnova.cangjie.analysis.api.projectStructure.CaModule
 import org.cangnova.cangjie.analysis.api.projectStructure.CaSourceModule
-import org.cangnova.cangjie.config.ApiVersion
 import org.cangnova.cangjie.facet.CangJieFacetModificationTracker
 import org.cangnova.cangjie.facet.CangJieFacetSettingsProvider
 import org.cangnova.cangjie.projectStructure.getCaModule
@@ -152,14 +151,12 @@ class LanguageVersionSettingsProvider(private val project: Project) : Disposable
         val languageVersion = DefaultCangJieLanguageVersionProvider.getInstance()?.getDefaultLanguageVersion()
             ?: LanguageVersion.LATEST_STABLE
 
-        val apiVersion = ApiVersion.createByLanguageVersion(languageVersion)
-
         // 仓颉 facet 当前不承载 analysisFlags / languageFeatures，
         // 因此项目级设置只合并 IDE 专用分析开关。
         val analysisFlags: AnalysisFlagMap = getIdeSpecificAnalysisFlags()
         val languageFeatures: LanguageFeatureMap = emptyMap()
 
-        return LanguageVersionSettingsImpl(languageVersion, apiVersion, analysisFlags, languageFeatures)
+        return LanguageVersionSettingsImpl(languageVersion, analysisFlags, languageFeatures)
     }
 
     private fun computeModuleLanguageVersionSettings(module: Module): LanguageVersionSettings? {

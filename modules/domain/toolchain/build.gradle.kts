@@ -19,12 +19,17 @@ kotlin {
     compilerOptions {
         jvmTarget.set(JvmTarget.JVM_21)
         freeCompilerArgs.add("-Xjvm-default=all")
+        freeCompilerArgs.add("-Xskip-prerelease-check")
     }
 }
 
 dependencies {
     implementation(kotlin("stdlib"))
     implementation(project(":modules:foundation"))
+    // 声明文件种类复用上游公共模型，不能在 SDK 枚举层另写扩展名判断。
+    compileOnly(files(rootProject.projectDir.parentFile.resolve(
+        "common/build/libs/common-${providers.gradleProperty("cangjieIdeVersion").get()}.jar",
+    )))
 
     testImplementation(kotlin("test"))
 
