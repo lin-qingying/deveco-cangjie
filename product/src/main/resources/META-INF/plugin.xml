@@ -427,6 +427,18 @@
              CangJieMacroDeclarationShortNameIndex 在整个代码库中不存在（官方孤儿引用），不可移植 -->
     </extensions>
 
+    <!-- ===== 补全（cangjie-code-insight-completion.xml，主仓库 code-insight/completion） =====
+         本描述符是扁平化的（见文件头：DevEco 6.1 的 descriptor 不支持 xi:include），因此这里
+         **手工内联**上游那唯一一条注册项，而不是 include 上游 XML；上游 XML 同时注明
+         「宿主从 modules/ide/base 的模块描述符 include 本文件，不得复制其中的注册项」，
+         本产品是那条规则的记录在案例外（形态所限）。
+         **不得重复注册**：重复会让每次补全执行两遍——症状只是变慢，不报错。 -->
+    <extensions defaultExtensionNs="com.intellij">
+        <completion.contributor
+            language="CangJie"
+            implementationClass="org.cangnova.cangjie.ide.completion.impl.cfir.CangJieCfirCompletionContributor"/>
+    </extensions>
+
     <!-- ===== 重命名/重构支持（cangjie-code-insight-refactoring.xml，主仓库 code-insight/refactoring） ===== -->
     <extensions defaultExtensionNs="com.intellij">
         <lang.namesValidator
@@ -840,6 +852,9 @@
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderFactory"
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdeDeclarationProviderFactory"/>
+        <projectService
+            serviceInterface="org.cangnova.cangjie.psi.CangJiePsiFacade"
+            serviceImplementation="org.cangnova.cangjie.analysis.api.impl.base.packages.CangJiePsiFacadeImpl"/>
         <projectService
             serviceInterface="org.cangnova.cangjie.analysis.api.platform.declarations.CangJieDeclarationProviderMerger"
             serviceImplementation="org.cangnova.cangjie.ide.base.analysisApiPlatform.CaIdeDeclarationProviderMerger"/>

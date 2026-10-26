@@ -39,6 +39,10 @@ if (useSourceFrontend) {
                 .using(project(":prepare:ide-plugin-dependencies-module:cangjie-frontend-code-insight-highlighting-for-ide-module"))
             substitute(module("org.cangnova.cangjie:cangjie-frontend-code-insight-refactoring-for-ide"))
                 .using(project(":prepare:ide-plugin-dependencies-module:cangjie-frontend-code-insight-refactoring-for-ide-module"))
+            // 补全（contracts / impl-shared / impl-cfir 三模块的聚合制品）：与其它 code-insight 特性同形，
+            // 源码模式下解析到 -module 项目，非源码模式取 Maven 制品。
+            substitute(module("org.cangnova.cangjie:cangjie-frontend-code-insight-completion-for-ide"))
+                .using(project(":prepare:ide-plugin-dependencies-module:cangjie-frontend-code-insight-completion-for-ide-module"))
             substitute(module("org.cangnova.cangjie:cangjie-frontend-cfir-for-ide"))
                 .using(project(":prepare:ide-plugin-dependencies-module:cangjie-frontend-cfir-for-ide-module"))
             substitute(module("org.cangnova.cangjie:cangjie-frontend-analysis-api-for-ide"))
