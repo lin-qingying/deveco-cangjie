@@ -35,7 +35,7 @@
 | 维度 | intellij-ide | deveco（目标） |
 | --- | --- | --- |
 | 宿主平台 | IntelliJ IDEA（242–253 基线） | DevEco Studio（243 基线起，随宿主版本） |
-| 插件 ID | `cn.cangnova.cangjie` | `org.cangnova.cangjie.deveco`（计划） |
+| 插件 ID | `org.cangnova.cangjie` | `org.cangnova.cangjie.deveco`（计划） |
 | 工程类型 | 独立仓颉工程（cjpm 驱动） | 鸿蒙工程（hvigor 驱动，ArkTS/仓颉混合） |
 | 构建部署 | cjc 命令行构建本地可执行 | hvigor 构建 HAP/APP，设备部署 |
 | 调试目标 | 本地进程调试 | HarmonyOS 设备/模拟器调试 |

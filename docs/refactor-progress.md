@@ -982,7 +982,7 @@ CaDecompiledBinaryIndex），描述符审计 0 缺失。
 root）+ stdlib:1.0.5@stdlib + 全部 std.*.cjo roots 都在。但两次 syncProject 仍均为
 "New module detected, creating"——**existingModules 的 isCangJieEntitySource 过滤
 在 DevEco 运行时落空**（从持久化恢复的 JpsImportedEntitySource 的
-externalSystemId=="cn.cangnova.cangjie.workspace" 匹配不可靠）→ 已有实体对增量
+externalSystemId=="org.cangnova.cangjie.workspace" 匹配不可靠）→ 已有实体对增量
 逻辑"不可见" → 每轮删除重建 → 分析会话不稳定 → std.core 仍解析失败。
 
 修复（e4a8015）：existingModules 过滤改为 `name.startsWith("${project.name}.")`
