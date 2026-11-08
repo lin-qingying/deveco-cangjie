@@ -279,7 +279,10 @@ internal class CjProjectsServiceImpl(
                     override fun projectSdkChanged(event: CjProjectSdkConfigChangedEvent) {
                         CangJieProjectStructureProviderService.getInstance(intellijProject)
                             .incOutOfBlockModificationCount()
-                        BuiltinsDecompiledDocumentRefresher.refresh(intellijProject)
+                        // 该回调可能由设置对话框 Apply 同步派发（write-intent read 内）。
+                        // 直接重建 builtins PSI 会申请写锁并与后台长读动作互等，冻结 EDT；
+                        // 这里只登记刷新，等对话框关闭后在后台枚举 + EDT 应用。
+                        BuiltinsDecompiledDocumentRefresher.scheduleRefresh(intellijProject)
                         refreshProject()
                     }
                 },
@@ -546,8 +549,11 @@ internal class CjProjectsServiceImpl(
                             )
                         }
 
-                        // 标准库 toolchain 恢复后，必须同步刷新 `.cjo` decompiled PSI/document。
+                        // 标准库 toolchain 恢复后，必须刷新 `.cjo` decompiled PSI/document。
                         // 否则 editor 可能继续持有第一次失败时写入的占位文本 document。
+                        //
+                        // 刷新本身是异步的（后台枚举 SDK 目录 + EDT 应用），这里只登记请求：
+                        // 枚举必须在后台，否则 `FSRecordsImpl.update` 的“EDT 禁止慢操作”断言会命中。
                         BuiltinsDecompiledDocumentRefresher.refresh(intellijProject)
 
 
