@@ -25,6 +25,7 @@
 @file:OptIn(
     CaNonPublicApi::class,
     CjNonPublicApi::class,
+    CjImplementationDetail::class,
 )
 
 package org.cangnova.cangjie.ide.documentation
@@ -52,7 +53,7 @@ import org.cangnova.cangjie.analysis.api.symbols.CaDeclarationSymbol
 import org.cangnova.cangjie.analysis.api.symbols.CaSymbol
 import org.cangnova.cangjie.highlighter.CDocRenderer
 import org.cangnova.cangjie.highlighter.CDocRenderer.createHighlightingManager
-import org.cangnova.cangjie.highlighter.CDocRenderer.renderCDoc
+import org.cangnova.cangjie.lexer.cdoc.render.CDocRenderer.renderCDoc
 import org.cangnova.cangjie.highlighter.CangJieIdeDeclarationRenderer
 import org.cangnova.cangjie.highlighter.findCDocByPsi
 import org.cangnova.cangjie.lexer.CjTokens
