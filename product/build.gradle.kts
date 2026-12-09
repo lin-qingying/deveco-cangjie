@@ -36,18 +36,14 @@ val cangjieFrontendRuntimeProjectPaths = listOf(
     ":resolution.common",
     ":psi",
     ":code-insight:api",
-    ":code-insight:fixes",
-    ":code-insight:override-implement",
-    ":code-insight:formatting",
-    ":code-insight:folding",
+    ":code-insight:editor",
     ":code-insight:highlighting",
+    // 补全：契约、PSI/平台机制与 CFIR 流水线已合并为单一模块。
+    // 缺它时 contributor 类加载失败（平台会静默跳过该 contributor，补全静默失效）。
+    ":code-insight:completion",
+    ":code-insight:code-actions",
+    ":code-insight:hints",
     ":code-insight:refactoring",
-    // 补全：contributor（impl-cfir）+ 契约（contracts）+ 共享实现（impl-shared）。
-    // 三个缺一不可——缺 contracts 时服务接口不存在，缺 impl-shared 时渲染/插入实现缺失，
-    // 缺 impl-cfir 时 contributor 类加载失败（平台会静默跳过该 contributor，补全静默失效）。
-    ":code-insight:completion:contracts",
-    ":code-insight:completion:impl-shared",
-    ":code-insight:completion:impl-cfir",
     ":analysis:analysis-api",
     ":analysis:analysis-api-platform-interface",
     ":analysis:analysis-api-impl-base",
